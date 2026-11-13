@@ -86,6 +86,9 @@ export function NightBoard() {
 
   const playing = purse !== null;
   const shown = purse ?? closedNight.final;
+  const contractCount = playing
+    ? liveStreaks.reduce((sum, streak) => sum + streak.count, 0)
+    : closedNight.steps;
   const done = shown.level >= TARGET_LEVEL;
   const needed = xpToNext(shown.level);
   const progress = done ? 100 : Math.round((shown.xp / needed) * 100);
@@ -219,8 +222,7 @@ export function NightBoard() {
               {playing ? "This sitting" : "While you were out"}
             </CardDescription>
             <CardTitle className="font-serif text-3xl">
-              {playing ? liveStreaks.reduce((sum, streak) => sum + streak.count, 0) : closedNight.steps}{" "}
-              contracts
+              {contractCount} {contractCount === 1 ? "contract" : "contracts"}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
@@ -278,7 +280,11 @@ export function NightBoard() {
               return (
                 <div
                   key={contract.id}
-                  className="rounded-lg border border-border/80 p-3"
+                  className={`rounded-lg border p-3 ${
+                    playing && reason
+                      ? "border-border/50 bg-background/30 opacity-80"
+                      : "border-border/80"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -289,10 +295,11 @@ export function NightBoard() {
                     </div>
                     <Button
                       size="sm"
+                      variant={locked ? "secondary" : "default"}
                       disabled={locked}
                       onClick={() => take(contract.id)}
                     >
-                      Take
+                      {playing && reason ? "Shut" : "Take"}
                     </Button>
                   </div>
                   <p className="mt-2 text-sm">
@@ -302,7 +309,7 @@ export function NightBoard() {
                     {contract.cost > 0 ? ` (costs ${contract.cost})` : ""}
                   </p>
                   {playing && reason && (
-                    <p className="mt-1 text-xs text-muted-foreground">{reason}</p>
+                    <p className="mt-2 text-sm text-amber-200">{reason}</p>
                   )}
                 </div>
               );
