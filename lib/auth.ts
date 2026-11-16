@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import {
   ADMIN_COOKIE,
-  ADMIN_DOOR_CODE,
+  adminDoorCode,
   BOOTSTRAP_ADMIN_USERNAME,
   COOKIE_MAX_AGE,
   PLAYER_COOKIE,
@@ -71,7 +71,9 @@ export async function clearCookie(name: string) {
 export async function loginAdmin(username: string, code: string) {
   const name = username.trim();
   if (!name) throw new Error("Username required");
-  if (code.trim() !== ADMIN_DOOR_CODE) throw new Error("Wrong admin code");
+  const door = adminDoorCode();
+  if (!door) throw new Error("Admin door code is not configured");
+  if (code.trim() !== door) throw new Error("Wrong admin code");
 
   let rows = await sql<AdminRow>(
     `select id, username, created_at::text as created_at from admins where lower(username) = lower($1)`,

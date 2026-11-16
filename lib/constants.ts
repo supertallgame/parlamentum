@@ -1,6 +1,9 @@
-/** Door code for /admin login. Bootstrap admin username is Supertallgamer. */
-export const ADMIN_DOOR_CODE = "7043";
+/** Bootstrap admin username (not a secret). Door code comes from ADMIN_DOOR_CODE. */
 export const BOOTSTRAP_ADMIN_USERNAME = "Supertallgamer";
+
+export function adminDoorCode(): string {
+  return process.env.ADMIN_DOOR_CODE?.trim() ?? "";
+}
 
 export const PLAYER_COOKIE = "pwc_player";
 export const ADMIN_COOKIE = "pwc_admin";

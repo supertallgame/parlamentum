@@ -23,12 +23,24 @@ export async function GET(req: Request) {
     [name],
   );
 
+  const isSelf =
+    !!player && player.username.toLowerCase() === name.toLowerCase();
+
   return json({
     username: name,
     application: app[0]
-      ? { status: app[0].status, inviteCode: app[0].invite_code }
+      ? {
+          status: app[0].status,
+          // Invite codes stay with admins; never leak via public status.
+          inviteCode: null as string | null,
+        }
       : null,
-    player: p[0] ? { country: p[0].country, signedIn: !!player && player.username.toLowerCase() === name.toLowerCase() } : null,
+    player: p[0]
+      ? {
+          country: p[0].country,
+          signedIn: isSelf,
+        }
+      : null,
     sessionPlayer: player
       ? { username: player.username, country: player.country }
       : null,

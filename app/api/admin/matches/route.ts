@@ -1,13 +1,18 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
 import { isCupCountry } from "@/lib/countries";
+import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
 
 export async function POST(req: Request) {
   try {
+    assertSameOrigin(req);
     await requireAdmin();
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("Cross-site")) {
+      return err("Cross-site request blocked", 403);
+    }
     return err("Not signed in", 401);
   }
 

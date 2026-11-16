@@ -2,10 +2,16 @@ import { err, json } from "@/lib/api";
 import { setCookie } from "@/lib/auth";
 import { isCupCountry } from "@/lib/countries";
 import { PLAYER_COOKIE } from "@/lib/constants";
+import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { sessionToken } from "@/lib/ids";
 
 export async function POST(req: Request) {
+  try {
+    assertSameOrigin(req);
+  } catch {
+    return err("Cross-site request blocked", 403);
+  }
   const body = (await req.json().catch(() => null)) as {
     username?: string;
     code?: string;

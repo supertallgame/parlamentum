@@ -1,5 +1,6 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
 import { nextMatchBeat } from "@/lib/match-engine";
@@ -8,8 +9,12 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, ctx: Ctx) {
   try {
+    assertSameOrigin(req);
     await requireAdmin();
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("Cross-site")) {
+      return err("Cross-site request blocked", 403);
+    }
     return err("Not signed in", 401);
   }
 

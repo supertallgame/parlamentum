@@ -1,12 +1,17 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
 
 export async function POST(req: Request) {
   try {
+    assertSameOrigin(req);
     await requireAdmin();
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("Cross-site")) {
+      return err("Cross-site request blocked", 403);
+    }
     return err("Not signed in", 401);
   }
 
@@ -27,15 +32,19 @@ export async function POST(req: Request) {
   return json({
     ok: true,
     username,
-    note: "They log in at /admin with their username and door code 7043",
+    note: "They log in at /admin with their username and the shared admin door code",
   });
 }
 
 export async function DELETE(req: Request) {
   let me;
   try {
+    assertSameOrigin(req);
     me = await requireAdmin();
-  } catch {
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("Cross-site")) {
+      return err("Cross-site request blocked", 403);
+    }
     return err("Not signed in", 401);
   }
 

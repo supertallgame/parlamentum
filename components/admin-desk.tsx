@@ -356,7 +356,7 @@ export function AdminDesk() {
           <Button onClick={addAdmin}>Add</Button>
         </div>
         <p className="text-xs text-white/45">
-          New admins sign in at /admin with their username and door code 7043.
+          New admins sign in at /admin with their username and the shared door code.
         </p>
       </section>
     </main>
