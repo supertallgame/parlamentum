@@ -13,9 +13,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Night purse",
+  title: "Parlamentum Cup",
   description:
-    "A closed night of contracts: rank 20, with the purse still above 1,400 gold.",
+    "Text World Cup for Parlamentum: watch live matches, apply as a player, claim your country.",
 };
 
 export default function RootLayout({
@@ -25,8 +25,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`dark ${outfit.variable} ${fraunces.variable}`}>
-      <body className="min-h-screen bg-[#14110e] font-[family-name:var(--font-outfit)] text-foreground antialiased">
-        <div className="font-[family-name:var(--font-fraunces)] [&_p]:font-[family-name:var(--font-outfit)] [&_button]:font-[family-name:var(--font-outfit)]">
+      <body className="min-h-screen bg-[#07140f] font-[family-name:var(--font-outfit)] text-foreground antialiased">
+        <div
+          className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.18),_transparent_55%),linear-gradient(180deg,#07140f_0%,#0a1a12_50%,#050d0a_100%)]"
+        >
           {children}
         </div>
       </body>

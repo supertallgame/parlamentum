@@ -1,5 +1,5 @@
-import { NightBoard } from "@/components/night-board";
+import { HomeCup } from "@/components/home-cup";
 
 export default function Home() {
-  return <NightBoard />;
+  return <HomeCup />;
 }

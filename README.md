@@ -1,14 +1,28 @@
-# Night purse
+# Parlamentum Cup
 
-A one-night contract board. The purse starts at **1,450 gold**: 1,400 already in hand, plus 50 earned tonight. Jobs can spend that extra coin and anything the night pays. Rank 20 has to close with the purse **above 1,400 gold**.
+Text-based World Cup site for Parlamentum players.
 
-The closed night is already on the board: rank 20, 1,408 gold, and the purse never sat at 1,400 or less. Open **Take the contracts** to run the same jobs yourself.
+## What it does
 
-## Run
+- **Home (`/`)**: watch live text matches; apply as a player with your username
+- **Team (`/team`)**: not linked in the UI — open the URL, enter admin invite code, pick country (long-lived cloud cookie)
+- **Admin (`/admin`)**: not linked in the UI — username + door code `7043` (bootstrap admin: `Supertallgamer`)
+
+Admins accept applications (get invite codes to give players), see teams by country, create/start/stop/advance matches, and manage other admins.
+
+## Run locally
 
 ```bash
 npm install
-npm run dev
+env -u DATABASE_URL npm run dev
 ```
 
-The dev server listens on port 3847.
+Dev server: [http://127.0.0.1:3847](http://127.0.0.1:3847)
+
+Without `DATABASE_URL`, data uses in-memory PGlite (fine for local testing; resets when the process stops). Published Cursor apps get Postgres via `cursor-app.json`.
+
+## Build
+
+```bash
+npm run build
+```

@@ -4,23 +4,29 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3847",
-    "build": "next build --turbopack",
+    "build": "next build --turbopack && node scripts/migrate.mjs",
     "start": "next start -p 3847",
-    "lint": "eslint"
+    "lint": "eslint",
+    "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.72.0",
     "next": "^15.5.9",
+    "pg": "^8.23.1",
     "radix-ui": "^1.8.1",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

@@ -1,0 +1,63 @@
+import { err, json } from "@/lib/api";
+import { requireAdmin } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { id, inviteCode } from "@/lib/ids";
+
+export async function POST(req: Request) {
+  try {
+    await requireAdmin();
+  } catch {
+    return err("Not signed in", 401);
+  }
+
+  const body = (await req.json().catch(() => null)) as {
+    applicationId?: string;
+    action?: "accept" | "reject";
+  } | null;
+
+  const applicationId = body?.applicationId;
+  const action = body?.action;
+  if (!applicationId || (action !== "accept" && action !== "reject")) {
+    return err("applicationId and action required");
+  }
+
+  const apps = await sql<{ id: string; username: string; status: string }>(
+    `select id, username, status from applications where id = $1`,
+    [applicationId],
+  );
+  const app = apps[0];
+  if (!app) return err("Application not found", 404);
+  if (app.status !== "pending") return err("Already decided");
+
+  if (action === "reject") {
+    await sql(
+      `update applications set status = 'rejected', decided_at = now() where id = $1`,
+      [applicationId],
+    );
+    return json({ ok: true, status: "rejected" });
+  }
+
+  const code = inviteCode();
+  await sql(
+    `update applications set status = 'accepted', invite_code = $1, decided_at = now() where id = $2`,
+    [code, applicationId],
+  );
+
+  const existing = await sql<{ id: string }>(
+    `select id from players where lower(username) = lower($1)`,
+    [app.username],
+  );
+  if (!existing[0]) {
+    await sql(
+      `insert into players (id, username, invite_code) values ($1, $2, $3)`,
+      [id("plr"), app.username, code],
+    );
+  } else {
+    await sql(`update players set invite_code = $1 where id = $2`, [
+      code,
+      existing[0].id,
+    ]);
+  }
+
+  return json({ ok: true, status: "accepted", inviteCode: code, username: app.username });
+}
