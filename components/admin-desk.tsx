@@ -33,7 +33,7 @@ type Dash = {
 
 export function AdminDesk() {
   const [authed, setAuthed] = useState(false);
-  const [username, setUsername] = useState("Supertallgamer");
+  const [username, setUsername] = useState("");
   const [code, setCode] = useState("");
   const [me, setMe] = useState("");
   const [dash, setDash] = useState<Dash | null>(null);
@@ -151,12 +151,16 @@ export function AdminDesk() {
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           placeholder="Username"
+          autoComplete="off"
+          name="cup-admin-user"
         />
         <Input
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="Admin code"
           type="password"
+          autoComplete="off"
+          name="cup-admin-code"
         />
         <Button
           className="bg-emerald-500 text-black hover:bg-emerald-400"
