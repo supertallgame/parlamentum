@@ -9,25 +9,16 @@ export async function GET() {
     return err("Not signed in", 401);
   }
 
-  const applications = await sql<{
-    id: string;
-    username: string;
-    status: string;
-    invite_code: string | null;
-    created_at: string;
-  }>(
-    `select id, username, status, invite_code, created_at::text as created_at
-     from applications order by created_at desc`,
-  );
-
   const players = await sql<{
     id: string;
     username: string;
     invite_code: string;
     country: string | null;
+    color: string;
     created_at: string;
   }>(
-    `select id, username, invite_code, country, created_at::text as created_at
+    `select id, username, invite_code, country, color,
+            created_at::text as created_at
      from players order by country nulls last, username`,
   );
 
@@ -52,12 +43,12 @@ export async function GET() {
      from matches order by created_at desc`,
   );
 
-  const byCountry: Record<string, string[]> = {};
+  const byCountry: Record<string, { username: string; color: string }[]> = {};
   for (const p of players) {
     const key = p.country || "Unassigned";
     byCountry[key] ??= [];
-    byCountry[key].push(p.username);
+    byCountry[key].push({ username: p.username, color: p.color });
   }
 
-  return json({ applications, players, admins, matches, byCountry });
+  return json({ players, admins, matches, byCountry });
 }

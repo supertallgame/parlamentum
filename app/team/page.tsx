@@ -1,5 +1,6 @@
-import { TeamDesk } from "@/components/team-desk";
+import { redirect } from "next/navigation";
 
+/** Legacy claim URL — players now use the home code gate + /player. */
 export default function TeamPage() {
-  return <TeamDesk />;
+  redirect("/player");
 }

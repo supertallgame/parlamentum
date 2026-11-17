@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -15,26 +16,35 @@ type MatchView = {
   events: { minute: number; body: string }[];
 };
 
-const LS_USER = "pwc_username";
-
 export function HomeCup() {
-  const [username, setUsername] = useState("");
-  const [savedUser, setSavedUser] = useState("");
-  const [status, setStatus] = useState<{
-    application: { status: string; inviteCode: string | null } | null;
-    player: { country: string | null } | null;
-  } | null>(null);
+  const router = useRouter();
+  const [code, setCode] = useState("");
   const [matches, setMatches] = useState<MatchView[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    const u = localStorage.getItem(LS_USER) || "";
-    if (u) {
-      setUsername(u);
-      setSavedUser(u);
+    let stop = false;
+    async function checkSession() {
+      const res = await fetch("/api/player/me");
+      if (stop) return;
+      if (res.ok) {
+        router.replace("/player");
+        return;
+      }
+      setChecking(false);
     }
-  }, []);
+    checkSession();
+    const t = setInterval(async () => {
+      const res = await fetch("/api/player/me");
+      if (!stop && res.ok) router.replace("/player");
+    }, 2500);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [router]);
 
   useEffect(() => {
     let stop = false;
@@ -51,54 +61,38 @@ export function HomeCup() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!savedUser) return;
-    let stop = false;
-    async function pull() {
-      const res = await fetch(`/api/status?username=${encodeURIComponent(savedUser)}`);
-      const data = await res.json();
-      if (!stop) setStatus(data);
-    }
-    pull();
-    const t = setInterval(pull, 5000);
-    return () => {
-      stop = true;
-      clearInterval(t);
-    };
-  }, [savedUser]);
-
-  async function applyAsPlayer() {
+  async function loginWithCode() {
     setBusy(true);
     setMsg("");
     try {
-      const res = await fetch("/api/apply", {
+      const res = await fetch("/api/player/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ code }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg(data.error || "Failed");
+        setMsg(data.error || "Wrong code");
+        setCode("");
         return;
       }
-      localStorage.setItem(LS_USER, data.username);
-      setSavedUser(data.username);
-      setMsg(
-        data.status === "pending"
-          ? "You're listed as a player. Waiting for admin approval."
-          : data.message || "Saved",
-      );
-      const st = await fetch(`/api/status?username=${encodeURIComponent(data.username)}`);
-      setStatus(await st.json());
+      setCode("");
+      router.replace("/player");
     } finally {
       setBusy(false);
     }
   }
 
-  const accepted = status?.application?.status === "accepted";
-  const hasCountry = !!status?.player?.country;
   const live = matches.filter((m) => m.status === "live");
   const other = matches.filter((m) => m.status !== "live");
+
+  if (checking) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-5xl items-center justify-center px-4">
+        <p className="text-sm text-white/50">Loading…</p>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8">
@@ -110,26 +104,10 @@ export function HomeCup() {
           World Cup
         </h1>
         <p className="max-w-2xl text-base text-white/70">
-          Watch live text matches. Apply as a player, wait for an admin code, then
-          claim your country on the team desk.
+          Watch live text matches. Players enter the code from an admin to open
+          the player desk.
         </p>
       </header>
-
-      {accepted && !hasCountry && (
-        <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-amber-50">
-          <p className="font-medium">Application accepted for {savedUser}</p>
-          <p className="mt-1 text-sm text-amber-50/90">
-            Go to <span className="font-mono">/team</span> in your browser bar,
-            enter the code your admin gave you, and select your country.
-          </p>
-        </div>
-      )}
-
-      {hasCountry && (
-        <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-emerald-50">
-          Signed to <strong>{status?.player?.country}</strong> as {savedUser}.
-        </div>
-      )}
 
       <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="space-y-4">
@@ -157,10 +135,16 @@ export function HomeCup() {
                 </div>
               </div>
               <ul className="mt-4 max-h-56 space-y-2 overflow-y-auto text-sm text-white/80">
-                {(m.events.length ? m.events : [{ minute: 0, body: "Waiting for kickoff commentary…" }])
+                {(m.events.length
+                  ? m.events
+                  : [{ minute: 0, body: "Waiting for kickoff commentary…" }]
+                )
                   .slice(-12)
                   .map((e, i) => (
-                    <li key={`${m.id}-${i}`} className="border-l border-white/15 pl-3">
+                    <li
+                      key={`${m.id}-${i}`}
+                      className="border-l border-white/15 pl-3"
+                    >
                       {e.body}
                     </li>
                   ))}
@@ -185,33 +169,37 @@ export function HomeCup() {
 
         <aside className="h-fit rounded-xl border border-white/10 bg-white/5 p-5">
           <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-            I&apos;m a player
+            Player code
           </h2>
           <p className="mt-2 text-sm text-white/60">
-            Enter your Parlamentum username. An admin must accept you and give
-            you a code.
+            Enter the code your admin gave you. Codes are checked live on the
+            server — nothing is saved in this browser until you sign in.
           </p>
-          <div className="mt-4 space-y-3">
+          <form
+            className="mt-4 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loginWithCode();
+            }}
+          >
             <Input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Username"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Player code"
+              type="password"
+              autoComplete="off"
+              name="cup-player-code"
               maxLength={32}
             />
             <Button
+              type="submit"
               className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
-              disabled={busy || username.trim().length < 2}
-              onClick={applyAsPlayer}
+              disabled={busy || code.trim().length < 4}
             >
-              {busy ? "Saving…" : "Save as player"}
+              {busy ? "Checking…" : "Enter player desk"}
             </Button>
-            {msg && <p className="text-sm text-white/70">{msg}</p>}
-            {status?.application?.status === "pending" && (
-              <p className="text-sm text-amber-200/90">
-                Status: pending admin approval
-              </p>
-            )}
-          </div>
+            {msg && <p className="text-sm text-red-300">{msg}</p>}
+          </form>
         </aside>
       </section>
     </main>

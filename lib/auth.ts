@@ -20,6 +20,7 @@ export type PlayerRow = {
   username: string;
   invite_code: string;
   country: string | null;
+  color: string;
   session_token: string | null;
   created_at: string;
   joined_team_at: string | null;
@@ -44,7 +45,8 @@ export async function getPlayerSession(): Promise<PlayerRow | null> {
   const token = jar.get(PLAYER_COOKIE)?.value;
   if (!token) return null;
   const rows = await sql<PlayerRow>(
-    `select id, username, invite_code, country, session_token,
+    `select id, username, invite_code, country, color,
+            session_token,
             created_at::text as created_at, joined_team_at::text as joined_team_at
      from players where session_token = $1`,
     [token],
@@ -104,8 +106,46 @@ export async function loginAdmin(username: string, code: string) {
   return rows[0];
 }
 
+export async function loginPlayerByCode(code: string): Promise<PlayerRow> {
+  const trimmed = code.trim();
+  if (trimmed.length < 4) throw new Error("Enter your player code");
+
+  const rows = await sql<PlayerRow>(
+    `select id, username, invite_code, country, color, session_token,
+            created_at::text as created_at, joined_team_at::text as joined_team_at
+     from players where invite_code = $1`,
+    [trimmed],
+  );
+  const player = rows[0];
+  if (!player) throw new Error("Wrong player code");
+  if (!player.country) throw new Error("This account has no country yet");
+
+  const token = sessionToken();
+  await sql(
+    `update players set session_token = $1, joined_team_at = coalesce(joined_team_at, now()) where id = $2`,
+    [token, player.id],
+  );
+  await setCookie(PLAYER_COOKIE, token);
+  return { ...player, session_token: token };
+}
+
 export async function requireAdmin(): Promise<AdminRow> {
   const admin = await getAdminSession();
   if (!admin) throw new Error("Not signed in as admin");
   return admin;
+}
+
+export async function requirePlayer(): Promise<PlayerRow> {
+  const player = await getPlayerSession();
+  if (!player) throw new Error("Not signed in as player");
+  return player;
+}
+
+export function publicPlayer(player: PlayerRow) {
+  return {
+    id: player.id,
+    username: player.username,
+    country: player.country,
+    color: player.color,
+  };
 }

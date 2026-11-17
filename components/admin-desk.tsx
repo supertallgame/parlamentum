@@ -1,23 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { NATION_COLORS } from "@/lib/colors";
 import { CUP_COUNTRIES } from "@/lib/countries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
+type PlayerAccount = {
+  id: string;
+  username: string;
+  invite_code: string;
+  country: string | null;
+  color: string;
+};
+
 type Dash = {
-  applications: {
-    id: string;
-    username: string;
-    status: string;
-    invite_code: string | null;
-  }[];
-  players: {
-    id: string;
-    username: string;
-    invite_code: string;
-    country: string | null;
-  }[];
+  players: PlayerAccount[];
   admins: { id: string; username: string }[];
   matches: {
     id: string;
@@ -28,7 +26,19 @@ type Dash = {
     away_score: number;
     minute: number;
   }[];
-  byCountry: Record<string, string[]>;
+  byCountry: Record<string, { username: string; color: string }[]>;
+};
+
+const emptyForm: {
+  username: string;
+  code: string;
+  country: string;
+  color: string;
+} = {
+  username: "",
+  code: "",
+  country: "Vermont",
+  color: NATION_COLORS[0].hex,
 };
 
 export function AdminDesk() {
@@ -41,7 +51,8 @@ export function AdminDesk() {
   const [newAdmin, setNewAdmin] = useState("");
   const [home, setHome] = useState("Vermont");
   const [away, setAway] = useState("Illinois");
-  const [lastCodes, setLastCodes] = useState<Record<string, string>>({});
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const meRes = await fetch("/api/admin/me");
@@ -60,6 +71,14 @@ export function AdminDesk() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!authed) return;
+    const t = setInterval(() => {
+      void load();
+    }, 3000);
+    return () => clearInterval(t);
+  }, [authed, load]);
+
   async function login() {
     setMsg("");
     const res = await fetch("/api/admin/login", {
@@ -75,21 +94,63 @@ export function AdminDesk() {
     await load();
   }
 
-  async function decide(applicationId: string, action: "accept" | "reject") {
-    const res = await fetch("/api/admin/applications", {
-      method: "POST",
+  function startEdit(player: PlayerAccount) {
+    setEditingId(player.id);
+    setForm({
+      username: player.username,
+      code: player.invite_code,
+      country: player.country || "Vermont",
+      color: player.color || NATION_COLORS[0].hex,
+    });
+    setMsg("");
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setForm(emptyForm);
+  }
+
+  async function saveAccount() {
+    setMsg("");
+    const payload = {
+      id: editingId || undefined,
+      username: form.username,
+      code: form.code,
+      country: form.country,
+      color: form.color,
+    };
+    const res = await fetch("/api/admin/players", {
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId, action }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
     if (!res.ok) {
       setMsg(data.error || "Failed");
       return;
     }
-    if (data.inviteCode && data.username) {
-      setLastCodes((prev) => ({ ...prev, [data.username]: data.inviteCode }));
-      setMsg(`Accepted ${data.username}. Code: ${data.inviteCode}`);
+    setMsg(
+      editingId
+        ? `Updated ${data.player.username}`
+        : `Created ${data.player.username} · code ${data.player.invite_code}`,
+    );
+    resetForm();
+    await load();
+  }
+
+  async function deleteAccount(playerId: string) {
+    const res = await fetch("/api/admin/players", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: playerId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Failed");
+      return;
     }
+    if (editingId === playerId) resetForm();
+    setMsg("Account deleted — that player is signed out live");
     await load();
   }
 
@@ -204,44 +265,105 @@ export function AdminDesk() {
         </p>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-          Player applications
+          Player accounts
         </h2>
+        <p className="text-sm text-white/55">
+          Create or edit accounts with username, login code, country, and nation
+          color. Changes apply live for anyone on the code or player pages.
+        </p>
+
+        <div className="grid gap-3 rounded-xl border border-white/10 bg-black/30 p-4 sm:grid-cols-2">
+          <Input
+            value={form.username}
+            onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
+            placeholder="Username"
+            maxLength={32}
+          />
+          <Input
+            value={form.code}
+            onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+            placeholder="Player code"
+            maxLength={32}
+            autoComplete="off"
+          />
+          <select
+            className="h-10 rounded-md border border-white/15 bg-black/30 px-2 text-sm text-white"
+            value={form.country}
+            onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
+          >
+            {CUP_COUNTRIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-2 self-center">
+            {NATION_COLORS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                title={c.label}
+                aria-label={c.label}
+                onClick={() => setForm((f) => ({ ...f, color: c.hex }))}
+                className={`size-7 rounded-full border-2 transition ${
+                  form.color.toLowerCase() === c.hex.toLowerCase()
+                    ? "border-white scale-110"
+                    : "border-transparent opacity-80 hover:opacity-100"
+                }`}
+                style={{ backgroundColor: c.hex }}
+              />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button
+              className="bg-emerald-500 text-black hover:bg-emerald-400"
+              onClick={() => void saveAccount()}
+              disabled={form.username.trim().length < 2 || form.code.trim().length < 4}
+            >
+              {editingId ? "Save changes" : "Create account"}
+            </Button>
+            {editingId && (
+              <Button
+                variant="outline"
+                className="border-white/20 bg-transparent text-white"
+                onClick={resetForm}
+              >
+                Cancel edit
+              </Button>
+            )}
+          </div>
+        </div>
+
         <div className="space-y-2">
-          {(dash?.applications || []).map((a) => (
+          {(dash?.players || []).map((p) => (
             <div
-              key={a.id}
+              key={p.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
             >
-              <div className="text-sm text-white">
-                <span className="font-medium">{a.username}</span>{" "}
-                <span className="text-white/50">{a.status}</span>
-                {(a.invite_code || lastCodes[a.username]) && (
-                  <span className="ml-2 font-mono text-emerald-300">
-                    code {a.invite_code || lastCodes[a.username]}
-                  </span>
-                )}
+              <div className="flex flex-wrap items-center gap-2 text-sm text-white">
+                <span
+                  className="rounded-full px-2 py-0.5 text-xs font-medium text-black"
+                  style={{ backgroundColor: p.color }}
+                >
+                  {p.country || "—"}
+                </span>
+                <span className="font-medium">{p.username}</span>
+                <span className="font-mono text-emerald-300">code {p.invite_code}</span>
               </div>
-              {a.status === "pending" && (
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => decide(a.id, "accept")}>
-                    Accept
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="border-white/20 bg-transparent text-white"
-                    onClick={() => decide(a.id, "reject")}
-                  >
-                    Reject
-                  </Button>
-                </div>
-              )}
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white" onClick={() => startEdit(p)}>
+                  Edit
+                </Button>
+                <Button size="sm" variant="destructive" onClick={() => void deleteAccount(p.id)}>
+                  Delete
+                </Button>
+              </div>
             </div>
           ))}
-          {!dash?.applications?.length && (
-            <p className="text-sm text-white/50">No applications yet.</p>
+          {!dash?.players?.length && (
+            <p className="text-sm text-white/50">No player accounts yet.</p>
           )}
         </div>
       </section>
@@ -251,13 +373,23 @@ export function AdminDesk() {
           Teams by country
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          {Object.entries(dash?.byCountry || {}).map(([country, names]) => (
+          {Object.entries(dash?.byCountry || {}).map(([country, people]) => (
             <div
               key={country}
               className="rounded-lg border border-white/10 bg-black/30 p-3"
             >
               <p className="text-sm font-medium text-emerald-300">{country}</p>
-              <p className="mt-1 text-sm text-white/75">{names.join(", ")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {people.map((person) => (
+                  <span
+                    key={`${country}-${person.username}`}
+                    className="rounded-full px-2 py-0.5 text-xs font-medium text-black"
+                    style={{ backgroundColor: person.color }}
+                  >
+                    {person.username}
+                  </span>
+                ))}
+              </div>
             </div>
           ))}
         </div>
