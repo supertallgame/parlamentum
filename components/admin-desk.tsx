@@ -208,27 +208,35 @@ export function AdminDesk() {
         <p className="text-sm text-white/60">
           Not linked from the public menu. Username + door code.
         </p>
-        <Input
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          placeholder="Username"
-          autoComplete="off"
-          name="cup-admin-user"
-        />
-        <Input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Admin code"
-          type="password"
-          autoComplete="off"
-          name="cup-admin-code"
-        />
-        <Button
-          className="bg-emerald-500 text-black hover:bg-emerald-400"
-          onClick={login}
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void login();
+          }}
         >
-          Enter
-        </Button>
+          <Input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="Username"
+            autoComplete="off"
+            name="cup-admin-user"
+          />
+          <Input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Admin code"
+            type="password"
+            autoComplete="off"
+            name="cup-admin-code"
+          />
+          <Button
+            type="submit"
+            className="bg-emerald-500 text-black hover:bg-emerald-400"
+          >
+            Enter
+          </Button>
+        </form>
         {msg && <p className="text-sm text-red-300">{msg}</p>}
       </main>
     );
