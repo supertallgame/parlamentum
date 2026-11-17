@@ -15,7 +15,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Parlamentum Cup",
   description:
-    "Text World Cup for Parlamentum: watch live matches, apply as a player, claim your country.",
+    "World Cup for Parlamentum: watch live matches, apply as a player, claim your country.",
 };
 
 export default function RootLayout({

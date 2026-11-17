@@ -107,7 +107,7 @@ export function HomeCup() {
           Parlamentum Cup
         </p>
         <h1 className="font-[family-name:var(--font-fraunces)] text-4xl leading-tight text-white sm:text-5xl">
-          Text World Cup
+          World Cup
         </h1>
         <p className="max-w-2xl text-base text-white/70">
           Watch live text matches. Apply as a player, wait for an admin code, then

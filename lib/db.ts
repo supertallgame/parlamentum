@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
-import { INIT_SQL } from "@/lib/schema";
+import { INIT_SQL, MIGRATIONS } from "@/lib/schema";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 let pool: pg.Pool | undefined;
@@ -43,14 +43,15 @@ async function ensurePostgres(): Promise<void> {
       applied_at timestamptz not null default now()
     )
   `);
-  const done = await pool.query<{ name: string }>(
-    `select name from schema_migrations where name = $1`,
-    ["001_init.sql"],
-  );
-  if (!done.rows[0]) {
-    await pool.query(INIT_SQL);
+  for (const migration of MIGRATIONS) {
+    const done = await pool.query<{ name: string }>(
+      `select name from schema_migrations where name = $1`,
+      [migration.name],
+    );
+    if (done.rows[0]) continue;
+    await pool.query(migration.sql);
     await pool.query(`insert into schema_migrations (name) values ($1)`, [
-      "001_init.sql",
+      migration.name,
     ]);
   }
 }
@@ -58,7 +59,9 @@ async function ensurePostgres(): Promise<void> {
 async function startLocal(): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(INIT_SQL);
-  // Also apply any extra filesystem migrations beyond the inlined init.
+  for (const migration of MIGRATIONS.slice(1)) {
+    await db.exec(migration.sql);
+  }
   const files = (await readdir("migrations").catch(() => []))
     .filter((f) => f.endsWith(".sql") && f !== "001_init.sql")
     .sort();
