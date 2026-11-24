@@ -110,18 +110,6 @@ export function AdminDesk() {
     return () => clearInterval(t);
   }, [authed, load]);
 
-  useEffect(() => {
-    if (!statsPlayerId || !dash?.players) return;
-    const p = dash.players.find((x) => x.id === statsPlayerId);
-    if (!p) {
-      setStatsPlayerId("");
-      setStatsDraft(DEFAULT_STATS);
-      return;
-    }
-    // Keep draft if admin is mid-edit with dirty values? Prefer server when poll matches overall.
-    // Only refresh when overall/stat keys match last saved identity — skip to avoid clobbering typing.
-  }, [dash, statsPlayerId]);
-
   async function login() {
     setMsg("");
     const res = await fetch("/api/admin/login", {
