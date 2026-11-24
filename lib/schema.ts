@@ -62,10 +62,30 @@ create table if not exists chat_messages (
   created_at timestamptz not null default now()
 );
 
+create table if not exists presidents (
+  id text primary key,
+  username text not null unique,
+  country text not null unique,
+  access_code text not null unique,
+  session_token text unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists team_members (
+  id text primary key,
+  country text not null,
+  display_name text not null,
+  slot_kind text not null,
+  position text,
+  created_at timestamptz not null default now()
+);
+
 create index if not exists match_events_match_id_idx on match_events(match_id);
 create index if not exists players_country_idx on players(country);
 create index if not exists applications_status_idx on applications(status);
 create index if not exists chat_messages_created_idx on chat_messages(created_at);
+create index if not exists presidents_code_idx on presidents(access_code);
+create index if not exists team_members_country_idx on team_members(country);
 `;
 
 /** Ordered migrations applied once each via schema_migrations. */
@@ -128,6 +148,31 @@ begin
     alter table applications add column country text;
   end if;
 end $$;
+`,
+  },
+  {
+    name: "006_presidents.sql",
+    sql: `
+create table if not exists presidents (
+  id text primary key,
+  username text not null unique,
+  country text not null unique,
+  access_code text not null unique,
+  session_token text unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists team_members (
+  id text primary key,
+  country text not null,
+  display_name text not null,
+  slot_kind text not null,
+  position text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists presidents_code_idx on presidents(access_code);
+create index if not exists team_members_country_idx on team_members(country);
 `,
   },
 ];

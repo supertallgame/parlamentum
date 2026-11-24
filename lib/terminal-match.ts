@@ -1,24 +1,16 @@
 /** Event-driven terminal football — 90' in 180 real seconds (2s = 1'). */
 
+import {
+  FIELD_POSITIONS,
+  type FieldPosition,
+} from "@/lib/positions";
+
 export const REAL_MS_PER_GAME_MINUTE = 2000;
 export const MATCH_GAME_MINUTES = 90;
 export const CHOICE_WINDOW_MS = 8000; // 4 game minutes to answer
 
-export const POSITIONS = [
-  "GK",
-  "LB",
-  "CB1",
-  "CB2",
-  "RB",
-  "CM1",
-  "CM2",
-  "CM3",
-  "LW",
-  "ST",
-  "RW",
-] as const;
-
-export type Position = (typeof POSITIONS)[number];
+export const POSITIONS = FIELD_POSITIONS;
+export type Position = FieldPosition;
 export type Side = "home" | "away";
 export type ChoiceKey = "A" | "B" | "C" | "D";
 export type ShotLane = "L" | "M" | "R";
@@ -206,15 +198,37 @@ export function createTerminalState(opts: {
   home: string;
   away: string;
   humans?: { playerId: string; username: string; country: string; side: Side }[];
+  /** Named squad from president roster (field positions). */
+  roster?: {
+    home: Partial<Record<Position, string>>;
+    away: Partial<Record<Position, string>>;
+  };
   nowMs?: number;
 }): TerminalState {
   const now = opts.nowMs ?? Date.now();
   const rng = mulberry32(hashSeed(opts.matchId + ":kick"));
+  const lineup = defaultLineup(opts.home, opts.away, opts.humans);
+  if (opts.roster) {
+    for (const side of ["home", "away"] as Side[]) {
+      const map = opts.roster[side];
+      for (const pos of POSITIONS) {
+        const name = map[pos];
+        if (!name) continue;
+        // Don't overwrite a signed-in human seat
+        if (lineup[side][pos].kind === "human") continue;
+        lineup[side][pos] = {
+          kind: "bot",
+          playerId: null,
+          username: name,
+        };
+      }
+    }
+  }
   return {
     version: 1,
     startedAtMs: now,
     possession: rng() < 0.5 ? "home" : "away",
-    lineup: defaultLineup(opts.home, opts.away, opts.humans),
+    lineup,
     pending: null,
     schedule: buildSchedule(opts.matchId),
     scheduleIndex: 0,

@@ -33,6 +33,12 @@ type Dash = {
     country: string | null;
     status: string;
   }[];
+  presidents?: {
+    id: string;
+    username: string;
+    country: string;
+    access_code: string;
+  }[];
 };
 
 const emptyForm: {
@@ -59,6 +65,7 @@ export function AdminDesk() {
   const [away, setAway] = useState("Illinois");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [acceptCodes, setAcceptCodes] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const meRes = await fetch("/api/admin/me");
@@ -209,20 +216,30 @@ export function AdminDesk() {
     applicationId: string,
     action: "accept" | "reject",
   ) {
+    const presidentCode = acceptCodes[applicationId]?.trim() || "";
+    if (action === "accept" && presidentCode.length < 4) {
+      setMsg("Enter a president code (4+ characters) before Accept");
+      return;
+    }
     const res = await fetch("/api/admin/applications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId, action }),
+      body: JSON.stringify({ applicationId, action, presidentCode }),
     });
     const data = await res.json();
     if (!res.ok) {
       setMsg(data.error || "Failed");
       return;
     }
-    if (action === "accept" && data.inviteCode) {
+    if (action === "accept" && data.presidentCode) {
       setMsg(
-        `Accepted ${data.username}${data.country ? ` (${data.country})` : ""} — code: ${data.inviteCode}`,
+        `Accepted ${data.username} (${data.country}) — president code: ${data.presidentCode}`,
       );
+      setAcceptCodes((c) => {
+        const next = { ...c };
+        delete next[applicationId];
+        return next;
+      });
     } else {
       setMsg("Registration rejected");
     }
@@ -308,8 +325,8 @@ export function AdminDesk() {
           Country registrations
         </h2>
         <p className="text-sm text-white/55">
-          From /register — Accept creates a player account + code for that
-          country (they should also message you on Parlamentum).
+          From /register — set a president code, then Accept. Codes stay visible
+          below for every admin. Presidents sign in at /president.
         </p>
         {(dash?.registrations?.length ?? 0) === 0 ? (
           <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
@@ -320,7 +337,7 @@ export function AdminDesk() {
             {dash!.registrations!.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-2"
+                className="flex flex-col gap-2 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="text-sm text-white">{r.username}</p>
@@ -328,7 +345,17 @@ export function AdminDesk() {
                     {r.country || "No country"}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={acceptCodes[r.id] || ""}
+                    onChange={(e) =>
+                      setAcceptCodes((c) => ({ ...c, [r.id]: e.target.value }))
+                    }
+                    placeholder="President code"
+                    className="h-8 w-40 bg-black/20 text-sm"
+                    maxLength={32}
+                    autoComplete="off"
+                  />
                   <Button
                     size="sm"
                     className="bg-emerald-500 text-black hover:bg-emerald-400"
@@ -345,6 +372,39 @@ export function AdminDesk() {
                     Reject
                   </Button>
                 </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Presidents &amp; codes
+        </h2>
+        <p className="text-sm text-white/55">
+          Visible to every admin. Share the code with the president so they can
+          open /president.
+        </p>
+        {(dash?.presidents?.length ?? 0) === 0 ? (
+          <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
+            No presidents yet.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {dash!.presidents!.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
+              >
+                <div>
+                  <p className="text-sm text-white">
+                    {p.username} · {p.country}
+                  </p>
+                </div>
+                <span className="font-mono text-sm text-emerald-300">
+                  {p.access_code}
+                </span>
               </li>
             ))}
           </ul>

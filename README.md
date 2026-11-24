@@ -16,9 +16,10 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 ## What it does
 
 - **Home (`/`)**: watch live matches; **Register** button → `/register`; enter a player code to open the desk.
-- **Register (`/register`)**: claim a country with your Parlamentum username, then message **Supertallgamer** on Parlamentum (search in **Goiás, Brazil**) to get a code.
-- **Player desk (`/player`)**: nation tag + color, cup chat, **match terminal** (choices when it’s your spot). If an admin deletes the account, the player is signed out within seconds.
-- **Admin (`/admin`)**: not linked in the UI — username + `ADMIN_DOOR_CODE` (bootstrap admin: `Supertallgamer`). Review country registrations, create/edit players, start/stop matches, manage admins.
+- **Register (`/register`)**: claim a country (presidents only), then message **Supertallgamer** on Parlamentum (Goiás, Brazil).
+- **President desk (`/president`)**: sign in with a president code (stays signed in). Manage starting XI + bench (max 3), watch live matches. Roster moves lock while your country is playing.
+- **Player desk (`/player`)**: nation tag + color, cup chat, **match terminal** (choices when it’s your spot).
+- **Admin (`/admin`)**: username + `ADMIN_DOOR_CODE`. Accept registrations with a president code (visible to all admins), manage players/matches.
 
 ## Run locally
 

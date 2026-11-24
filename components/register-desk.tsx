@@ -64,14 +64,23 @@ export function RegisterDesk() {
             Next step: open Parlamentum and message{" "}
             <span className="font-medium text-emerald-300">Supertallgamer</span>.
             You can find him in <span className="text-white">Goiás, Brazil</span>.
-            Tell him your username and country so he can hand you a player code.
+            Tell him your username and country so he can hand you a president
+            code for /president.
           </p>
-          <Link
-            href="/"
-            className="inline-flex text-sm text-emerald-300 underline-offset-4 hover:underline"
-          >
-            Back to home
-          </Link>
+          <div className="flex flex-wrap gap-4">
+            <Link
+              href="/president"
+              className="inline-flex text-sm text-emerald-300 underline-offset-4 hover:underline"
+            >
+              Open president desk
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex text-sm text-emerald-300 underline-offset-4 hover:underline"
+            >
+              Back to home
+            </Link>
+          </div>
         </div>
       ) : (
         <form

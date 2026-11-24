@@ -112,12 +112,21 @@ export function HomeCup() {
             player code from an admin to open the desk.
           </p>
         </div>
-        <Button
-          asChild
-          className="bg-emerald-500 text-black hover:bg-emerald-400"
-        >
-          <Link href="/register">Register your country (presidents only)</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
+            <Link href="/president">President desk</Link>
+          </Button>
+          <Button
+            asChild
+            className="bg-emerald-500 text-black hover:bg-emerald-400"
+          >
+            <Link href="/register">Register your country (presidents only)</Link>
+          </Button>
+        </div>
       </header>
 
       <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">

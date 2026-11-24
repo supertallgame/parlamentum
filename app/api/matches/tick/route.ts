@@ -1,5 +1,9 @@
 import { err, json } from "@/lib/api";
-import { getAdminSession, getPlayerSession } from "@/lib/auth";
+import {
+  getAdminSession,
+  getPlayerSession,
+  getPresidentSession,
+} from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { listMatches } from "@/lib/match-public";
 
@@ -16,7 +20,8 @@ export async function POST(req: Request) {
 
   const player = await getPlayerSession();
   const admin = await getAdminSession();
-  if (!player && !admin) {
+  const president = await getPresidentSession();
+  if (!player && !admin && !president) {
     return err("Not signed in", 401);
   }
 

@@ -5,6 +5,7 @@ import {
   BOOTSTRAP_ADMIN_USERNAME,
   COOKIE_MAX_AGE,
   PLAYER_COOKIE,
+  PRESIDENT_COOKIE,
 } from "@/lib/constants";
 import { sql } from "@/lib/db";
 import { id, sessionToken } from "@/lib/ids";
@@ -24,6 +25,15 @@ export type PlayerRow = {
   session_token: string | null;
   created_at: string;
   joined_team_at: string | null;
+};
+
+export type PresidentRow = {
+  id: string;
+  username: string;
+  country: string;
+  access_code: string;
+  session_token: string | null;
+  created_at: string;
 };
 
 export async function getAdminSession(): Promise<AdminRow | null> {
@@ -129,6 +139,43 @@ export async function loginPlayerByCode(code: string): Promise<PlayerRow> {
   return { ...player, session_token: token };
 }
 
+export async function getPresidentSession(): Promise<PresidentRow | null> {
+  const jar = await cookies();
+  const token = jar.get(PRESIDENT_COOKIE)?.value;
+  if (!token) return null;
+  const rows = await sql<PresidentRow>(
+    `select id, username, country, access_code, session_token,
+            created_at::text as created_at
+     from presidents where session_token = $1`,
+    [token],
+  );
+  return rows[0] ?? null;
+}
+
+export async function loginPresidentByCode(
+  code: string,
+): Promise<PresidentRow> {
+  const trimmed = code.trim();
+  if (trimmed.length < 4) throw new Error("Enter your president code");
+
+  const rows = await sql<PresidentRow>(
+    `select id, username, country, access_code, session_token,
+            created_at::text as created_at
+     from presidents where access_code = $1`,
+    [trimmed],
+  );
+  const president = rows[0];
+  if (!president) throw new Error("Wrong president code");
+
+  const token = sessionToken();
+  await sql(`update presidents set session_token = $1 where id = $2`, [
+    token,
+    president.id,
+  ]);
+  await setCookie(PRESIDENT_COOKIE, token);
+  return { ...president, session_token: token };
+}
+
 export async function requireAdmin(): Promise<AdminRow> {
   const admin = await getAdminSession();
   if (!admin) throw new Error("Not signed in as admin");
@@ -141,11 +188,25 @@ export async function requirePlayer(): Promise<PlayerRow> {
   return player;
 }
 
+export async function requirePresident(): Promise<PresidentRow> {
+  const president = await getPresidentSession();
+  if (!president) throw new Error("Not signed in as president");
+  return president;
+}
+
 export function publicPlayer(player: PlayerRow) {
   return {
     id: player.id,
     username: player.username,
     country: player.country,
     color: player.color,
+  };
+}
+
+export function publicPresident(p: PresidentRow) {
+  return {
+    id: p.id,
+    username: p.username,
+    country: p.country,
   };
 }
