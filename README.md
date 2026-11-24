@@ -16,7 +16,7 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 
 ## What it does
 
-- **Home (`/`)**: watch live matches; **View players** → `/players`; **Register** → `/register`; enter a player code to open the desk.
+- **Home (`/`)**: watch live matches; **How does it work** → `/help`; **View players** → `/players`; **Register** → `/register`; enter a player code to open the desk.
 - **Players (`/players`)**: public roster + **Bonus** upgrades (+1 to a chosen stat for 25g). Cap **100g per player**. Pay by messaging **Supertallgamer** in Parlamentum (**Goiás, Brazil**); admin accepts after payment (24h auto-decline). Admins can chat while pending.
 - **Register (`/register`)**: claim a country (presidents only), then message **Supertallgamer** on Parlamentum (Goiás, Brazil).
 - **President desk (`/president`)**: sign in with a president code (stays signed in). Place nation players on field spots (list hides once everyone is placed); change spots before/after matches only — locked while your country is live.

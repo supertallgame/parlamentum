@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import {
+  BONUS_GOLD_CAP_PER_PLAYER,
+  BONUS_GOLD_PER_UPGRADE,
+  BONUS_PAYMENT_HOURS,
+  BONUS_PAY_CONTACT,
+} from "@/lib/bonus-constants";
+
+const SECTIONS: { id: string; title: string; body: string[] }[] = [
+  {
+    id: "home",
+    title: "Home",
+    body: [
+      "Watch live terminal matches and the match board.",
+      "Enter a player code from an admin to open your player desk.",
+      "Presidents register a country; presidents and players use separate desks.",
+    ],
+  },
+  {
+    id: "register",
+    title: "Register a country",
+    body: [
+      "Presidents only: open /register and submit a username + country.",
+      "Then message Supertallgamer on Parlamentum so an admin can accept you.",
+      "When accepted, you get a president code for /president.",
+    ],
+  },
+  {
+    id: "player",
+    title: "Player desk",
+    body: [
+      "Sign in with your player code on the home page.",
+      "See your nation tag, stats card, cup chat, and live match terminals.",
+      "When your field spot is chosen, pick A/B/C/D in the terminal.",
+    ],
+  },
+  {
+    id: "president",
+    title: "President desk",
+    body: [
+      "Sign in with the president code (stays signed in).",
+      "Place your nation’s players on field spots before kickoff.",
+      "You can move people before/after matches — never while your country is live.",
+      "OVR badges show each player’s overall.",
+    ],
+  },
+  {
+    id: "matches",
+    title: "Terminal matches",
+    body: [
+      "Clock: 2 real seconds = 1 game minute (90' ≈ 180s).",
+      "Build-up: short pass, long ball, dribble, or safe recycle — success % depends on your stats vs the enemy XI (never 100%, never ~1%).",
+      "Shots: pick left / middle / right; the keeper dives. Miss the lane = goal.",
+      "Everyone sees who picked what in the feed.",
+    ],
+  },
+  {
+    id: "stats",
+    title: "Player stats",
+    body: [
+      "Attributes: Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall.",
+      "Everyone starts at 70. Only admins can edit stats directly in /admin.",
+      "Higher stats improve pass/dribble/recycle odds; a stronger enemy team pulls % down.",
+    ],
+  },
+  {
+    id: "players-bonus",
+    title: "Players page & bonuses",
+    body: [
+      "Open /players to browse everyone. Filter by country, name, min overall, and sort A–Z or by OVR.",
+      `Click Bonus to buy +1 on one attribute for ${BONUS_GOLD_PER_UPGRADE}g (max ${BONUS_GOLD_CAP_PER_PLAYER}g per player).`,
+      "You can boost teammates or yourself.",
+      `Pay in Parlamentum: message ${BONUS_PAY_CONTACT.username} in ${BONUS_PAY_CONTACT.region}, ${BONUS_PAY_CONTACT.country}, then wait for an admin to Accept.`,
+      `Unpaid requests auto-decline after ${BONUS_PAYMENT_HOURS} hours. Chat with admins while pending; chat closes on accept/decline.`,
+    ],
+  },
+  {
+    id: "admin",
+    title: "Admin",
+    body: [
+      "/admin is not linked from the public menu. Admins use username + door code.",
+      "Accept country registrations (assign country + president code), manage presidents/players/matches, edit stats, and handle bonus payments.",
+    ],
+  },
+];
+
+export function HelpGuide() {
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-8 px-4 py-10 sm:px-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <p className="text-xs uppercase tracking-[0.25em] text-emerald-300/80">
+            Parlamentum Cup
+          </p>
+          <h1 className="font-[family-name:var(--font-fraunces)] text-4xl text-white">
+            How does it work?
+          </h1>
+          <p className="max-w-2xl text-sm text-white/65">
+            A short guide to every part of the Cup site — matches, desks, stats,
+            and bonuses.
+          </p>
+        </div>
+        <Button
+          asChild
+          variant="outline"
+          className="border-white/20 bg-transparent text-white"
+        >
+          <Link href="/">Home</Link>
+        </Button>
+      </header>
+
+      <nav className="flex flex-wrap gap-2">
+        {SECTIONS.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className="rounded-md border border-white/15 bg-black/30 px-2.5 py-1 text-xs text-emerald-200/90 hover:border-emerald-400/40"
+          >
+            {s.title}
+          </a>
+        ))}
+      </nav>
+
+      <div className="space-y-6">
+        {SECTIONS.map((s) => (
+          <section
+            key={s.id}
+            id={s.id}
+            className="scroll-mt-8 space-y-3 rounded-xl border border-white/10 bg-black/30 p-5"
+          >
+            <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+              {s.title}
+            </h2>
+            <ul className="space-y-2 text-sm text-white/70">
+              {s.body.map((line) => (
+                <li key={line} className="border-l border-emerald-500/30 pl-3">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <p className="text-sm text-white/45">
+        Need a country or player account? Message{" "}
+        {BONUS_PAY_CONTACT.username} in {BONUS_PAY_CONTACT.region},{" "}
+        {BONUS_PAY_CONTACT.country} on Parlamentum.
+      </p>
+    </main>
+  );
+}

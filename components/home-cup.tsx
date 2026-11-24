@@ -118,6 +118,13 @@ export function HomeCup() {
             variant="outline"
             className="border-white/20 bg-transparent text-white"
           >
+            <Link href="/help">How does it work</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
             <Link href="/players">View players</Link>
           </Button>
           <Button
