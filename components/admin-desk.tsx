@@ -85,6 +85,30 @@ export function AdminDesk() {
   const [statsCountry, setStatsCountry] = useState("");
   const [statsPlayerId, setStatsPlayerId] = useState("");
   const [statsDraft, setStatsDraft] = useState<PlayerStats>(DEFAULT_STATS);
+  const [bonusRequests, setBonusRequests] = useState<
+    {
+      id: string;
+      status: string;
+      statKey: string;
+      goldAmount: number;
+      expiresAt: string;
+      target: { id: string; username: string; country: string | null };
+      payer: { id: string; username: string };
+      chatOpen: boolean;
+    }[]
+  >([]);
+  const [bonusFocusId, setBonusFocusId] = useState<string | null>(null);
+  const [bonusChat, setBonusChat] = useState<
+    { id: string; senderName: string; senderKind: string; body: string }[]
+  >([]);
+  const [bonusDraft, setBonusDraft] = useState("");
+
+  const loadBonus = useCallback(async () => {
+    const res = await fetch("/api/admin/bonus");
+    if (!res.ok) return;
+    const data = await res.json();
+    setBonusRequests(data.requests || []);
+  }, []);
 
   const load = useCallback(async () => {
     const meRes = await fetch("/api/admin/me");
@@ -97,7 +121,8 @@ export function AdminDesk() {
     setAuthed(true);
     const d = await fetch("/api/admin/dashboard");
     if (d.ok) setDash(await d.json());
-  }, []);
+    await loadBonus();
+  }, [loadBonus]);
 
   useEffect(() => {
     load();
@@ -110,6 +135,63 @@ export function AdminDesk() {
     }, 3000);
     return () => clearInterval(t);
   }, [authed, load]);
+
+  useEffect(() => {
+    if (!authed || !bonusFocusId) return;
+    let stop = false;
+    async function pullChat() {
+      const res = await fetch(`/api/bonus/${bonusFocusId}/chat`);
+      const data = await res.json();
+      if (!stop && res.ok) setBonusChat(data.messages || []);
+    }
+    pullChat();
+    const t = setInterval(pullChat, 2000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [authed, bonusFocusId]);
+
+  async function decideBonus(requestId: string, action: "accept" | "decline") {
+    const res = await fetch("/api/admin/bonus", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId, action }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Failed");
+      return;
+    }
+    setMsg(
+      action === "accept"
+        ? "Bonus accepted — payment confirmed, +1 applied, chat closed"
+        : "Bonus declined — chat closed",
+    );
+    await loadBonus();
+    if (bonusFocusId === requestId) {
+      const chat = await fetch(`/api/bonus/${requestId}/chat`);
+      if (chat.ok) setBonusChat((await chat.json()).messages || []);
+    }
+    await load();
+  }
+
+  async function sendBonusChat() {
+    if (!bonusFocusId || !bonusDraft.trim()) return;
+    const res = await fetch(`/api/bonus/${bonusFocusId}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: bonusDraft }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Could not send");
+      return;
+    }
+    setBonusDraft("");
+    const chat = await fetch(`/api/bonus/${bonusFocusId}/chat`);
+    if (chat.ok) setBonusChat((await chat.json()).messages || []);
+  }
 
   async function login() {
     setMsg("");
@@ -719,6 +801,140 @@ export function AdminDesk() {
               );
             })}
           </ul>
+        )}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Bonus upgrade requests
+        </h2>
+        <p className="text-sm text-white/55">
+          Players boost each other (or themselves) for 25g via Parlamentum —
+          they message Supertallgamer in Goiás, Brazil to pay. Accept only after
+          you received the gold. Pending chats stay open until accept/decline or
+          24h auto-expire.
+        </p>
+        {(bonusRequests.filter((r) => r.status === "pending").length === 0 &&
+          bonusRequests.length === 0) && (
+          <p className="text-sm text-white/45">No bonus requests yet.</p>
+        )}
+        <ul className="space-y-2">
+          {bonusRequests.map((r) => (
+            <li
+              key={r.id}
+              className={`rounded-lg border px-3 py-3 ${
+                r.status === "pending"
+                  ? "border-amber-400/30 bg-black/30"
+                  : "border-white/10 bg-black/20"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm text-white">
+                  <span className="font-medium">{r.payer.username}</span>
+                  <span className="text-white/45"> → </span>
+                  <span className="font-medium">{r.target.username}</span>
+                  <span className="text-white/45">
+                    {" "}
+                    · +1 {r.statKey} · {r.goldAmount}g · {r.status}
+                  </span>
+                  {r.status === "pending" && (
+                    <span className="block text-xs text-amber-200/80">
+                      Pay window ends {new Date(r.expiresAt).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-white/20 bg-transparent text-white"
+                    onClick={() => setBonusFocusId(r.id)}
+                  >
+                    Chat
+                  </Button>
+                  {r.status === "pending" && (
+                    <>
+                      <Button
+                        size="sm"
+                        className="bg-emerald-500 text-black hover:bg-emerald-400"
+                        onClick={() => void decideBonus(r.id, "accept")}
+                      >
+                        Accept (paid)
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-red-400/40 bg-transparent text-red-300"
+                        onClick={() => void decideBonus(r.id, "decline")}
+                      >
+                        Decline
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {bonusFocusId && (
+          <div className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-white/70">Chat for request</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-white/20 bg-transparent text-white"
+                onClick={() => {
+                  setBonusFocusId(null);
+                  setBonusChat([]);
+                }}
+              >
+                Close panel
+              </Button>
+            </div>
+            <div className="flex max-h-56 flex-col gap-2 overflow-y-auto">
+              {bonusChat.map((m) => (
+                <div
+                  key={m.id}
+                  className={`rounded-lg px-3 py-2 text-sm ${
+                    m.senderKind === "admin"
+                      ? "bg-emerald-950/50 text-emerald-100"
+                      : "bg-white/5 text-white/85"
+                  }`}
+                >
+                  <p className="text-[10px] uppercase tracking-wider text-white/40">
+                    {m.senderName}
+                  </p>
+                  <p>{m.body}</p>
+                </div>
+              ))}
+            </div>
+            {bonusRequests.find((r) => r.id === bonusFocusId)?.chatOpen ? (
+              <form
+                className="flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendBonusChat();
+                }}
+              >
+                <Input
+                  value={bonusDraft}
+                  onChange={(e) => setBonusDraft(e.target.value)}
+                  placeholder="Message the payer…"
+                  className="bg-black/20"
+                  maxLength={500}
+                />
+                <Button
+                  type="submit"
+                  className="bg-emerald-500 text-black hover:bg-emerald-400"
+                >
+                  Send
+                </Button>
+              </form>
+            ) : (
+              <p className="text-xs text-white/45">Chat closed for this request.</p>
+            )}
+          </div>
         )}
       </section>
 

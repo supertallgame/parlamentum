@@ -1,0 +1,59 @@
+import { json } from "@/lib/api";
+import { goldTowardPlayer } from "@/lib/bonus";
+import { sql } from "@/lib/db";
+
+/** Public directory of cup players (stats visible, no codes). */
+export async function GET() {
+  const players = await sql<{
+    id: string;
+    username: string;
+    country: string | null;
+    color: string;
+    overall: number;
+    stat_pace: number;
+    stat_shooting: number;
+    stat_passing: number;
+    stat_dribbling: number;
+    stat_defending: number;
+    stat_physical: number;
+  }>(
+    `select id, username, country, color,
+            coalesce(overall, 70) as overall,
+            coalesce(stat_pace, 70) as stat_pace,
+            coalesce(stat_shooting, 70) as stat_shooting,
+            coalesce(stat_passing, 70) as stat_passing,
+            coalesce(stat_dribbling, 70) as stat_dribbling,
+            coalesce(stat_defending, 70) as stat_defending,
+            coalesce(stat_physical, 70) as stat_physical
+     from players
+     order by country nulls last, username`,
+  );
+
+  const out = [];
+  for (const p of players) {
+    const gold = await goldTowardPlayer(p.id);
+    out.push({
+      id: p.id,
+      username: p.username,
+      country: p.country,
+      color: p.color,
+      stats: {
+        pace: p.stat_pace,
+        shooting: p.stat_shooting,
+        passing: p.stat_passing,
+        dribbling: p.stat_dribbling,
+        defending: p.stat_defending,
+        physical: p.stat_physical,
+        overall: p.overall,
+      },
+      bonus: {
+        acceptedGold: gold.accepted,
+        pendingGold: gold.pending,
+        remainingGold: gold.remaining,
+        capped: gold.remaining < 25,
+      },
+    });
+  }
+
+  return json({ players: out });
+}

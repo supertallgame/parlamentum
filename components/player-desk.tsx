@@ -8,6 +8,7 @@ import {
   MatchTerminal,
   type TerminalPublic,
 } from "@/components/match-terminal";
+import Link from "next/link";
 import { PlayerStatsView } from "@/components/player-stats-view";
 import { DEFAULT_STATS, type PlayerStats } from "@/lib/stats";
 
@@ -228,7 +229,12 @@ export function PlayerDesk() {
         </h2>
         <p className="text-sm text-white/55">
           Admins set these. Higher attributes improve your terminal success % —
-          a stronger opposing XI can still pull it down.
+          a stronger opposing XI can still pull it down. Boost yourself or others
+          on the{" "}
+          <Link href="/players" className="text-emerald-300 underline-offset-4 hover:underline">
+            players page
+          </Link>{" "}
+          (25g via Parlamentum DM to Supertallgamer in Goiás, Brazil; 100g cap).
         </p>
         <PlayerStatsView stats={player.stats || DEFAULT_STATS} />
       </section>
