@@ -378,7 +378,8 @@ export function PresidentDesk() {
         {unassigned.length === 0 && field.length === 0 && (
           <p className="text-sm text-white/50">
             No players for {president.country} yet. An admin must create player
-            accounts for your country first.
+            accounts whose country is exactly &quot;{president.country}&quot;
+            (same spelling).
           </p>
         )}
       </section>

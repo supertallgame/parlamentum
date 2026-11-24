@@ -5,8 +5,6 @@ import { NATION_COLORS } from "@/lib/colors";
 import { CUP_COUNTRIES } from "@/lib/countries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
-
 type PlayerAccount = {
   id: string;
   username: string;
@@ -224,6 +222,39 @@ export function AdminDesk() {
     );
   }
 
+  /** Cup list + any custom nations already in use (registrations / presidents). */
+  function countrySuggestions(): string[] {
+    const set = new Set<string>([...CUP_COUNTRIES]);
+    for (const p of dash?.presidents || []) set.add(p.country);
+    for (const p of dash?.players || []) {
+      if (p.country) set.add(p.country);
+    }
+    for (const r of dash?.registrations || []) {
+      if (r.country) set.add(r.country);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+
+  function CountryInput(props: {
+    value: string;
+    disabled?: boolean;
+    className?: string;
+    onChange: (value: string) => void;
+  }) {
+    return (
+      <Input
+        list="cup-country-suggestions"
+        value={props.value}
+        disabled={props.disabled}
+        onChange={(e) => props.onChange(e.target.value)}
+        placeholder="Country (any name)"
+        className={props.className || "bg-black/20"}
+        maxLength={48}
+        autoComplete="off"
+      />
+    );
+  }
+
   function presDraft(p: {
     id: string;
     username: string;
@@ -388,6 +419,12 @@ export function AdminDesk() {
         </p>
       )}
 
+      <datalist id="cup-country-suggestions">
+        {countrySuggestions().map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+
       <section className="space-y-3">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
           Country registrations
@@ -493,23 +530,17 @@ export function AdminDesk() {
                       className="h-9 max-w-[12rem] bg-black/20"
                       maxLength={32}
                     />
-                    <SelectField
-                      className="h-9"
+                    <CountryInput
+                      className="h-9 max-w-[14rem] bg-black/20"
                       value={draft.country}
                       disabled={locked}
-                      onChange={(e) =>
+                      onChange={(value) =>
                         setPresEdits((ed) => ({
                           ...ed,
-                          [p.id]: { ...draft, country: e.target.value },
+                          [p.id]: { ...draft, country: value },
                         }))
                       }
-                    >
-                      {CUP_COUNTRIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </SelectField>
+                    />
                     <Button
                       size="sm"
                       className="bg-emerald-500 text-black hover:bg-emerald-400"
@@ -543,7 +574,8 @@ export function AdminDesk() {
         </h2>
         <p className="text-sm text-white/55">
           Create or edit accounts with username, login code, country, and nation
-          color. Changes apply live for anyone on the code or player pages.
+          color. Country can be any name — it must match the president&apos;s
+          country exactly for them to appear on that president&apos;s place list.
         </p>
 
         <div className="grid gap-3 rounded-xl border border-white/10 bg-black/30 p-4 sm:grid-cols-2">
@@ -560,16 +592,10 @@ export function AdminDesk() {
             maxLength={32}
             autoComplete="off"
           />
-          <SelectField
+          <CountryInput
             value={form.country}
-            onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
-          >
-            {CUP_COUNTRIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </SelectField>
+            onChange={(value) => setForm((f) => ({ ...f, country: value }))}
+          />
           <div className="flex flex-wrap gap-2 self-center">
             {NATION_COLORS.map((c) => (
               <button
@@ -671,26 +697,8 @@ export function AdminDesk() {
           Matches
         </h2>
         <div className="flex flex-wrap gap-2">
-          <SelectField
-            value={home}
-            onChange={(e) => setHome(e.target.value)}
-          >
-            {CUP_COUNTRIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            value={away}
-            onChange={(e) => setAway(e.target.value)}
-          >
-            {CUP_COUNTRIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </SelectField>
+          <CountryInput value={home} onChange={setHome} />
+          <CountryInput value={away} onChange={setAway} />
           <Button onClick={createMatch}>Create match</Button>
         </div>
         <div className="space-y-2">
