@@ -111,6 +111,7 @@ export async function listMatches(opts: {
     `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
      from matches
      where status in ('live', 'scheduled', 'finished')
+       and coalesce(is_secret, false) = false
      order by
        case status when 'live' then 0 when 'scheduled' then 1 else 2 end,
        created_at desc
@@ -118,4 +119,32 @@ export async function listMatches(opts: {
   );
 
   return rowsToPublic(matches, opts.playerId ?? null, !!opts.advance);
+}
+
+/** Load one match by invite token (secret or public). */
+export async function getMatchByInviteToken(
+  token: string,
+  opts: { playerId?: string | null; advance?: boolean } = {},
+): Promise<MatchPublic | null> {
+  const matches = await sql<{
+    id: string;
+    home_country: string;
+    away_country: string;
+    status: string;
+    home_score: number;
+    away_score: number;
+    minute: number;
+    terminal_state: TerminalState | null;
+  }>(
+    `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
+     from matches where invite_token = $1 limit 1`,
+    [token],
+  );
+  if (!matches[0]) return null;
+  const [pub] = await rowsToPublic(
+    matches,
+    opts.playerId ?? null,
+    !!opts.advance,
+  );
+  return pub ?? null;
 }

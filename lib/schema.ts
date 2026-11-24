@@ -51,7 +51,9 @@ create table if not exists matches (
   started_at timestamptz,
   ended_at timestamptz,
   terminal_state jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  is_secret boolean not null default false,
+  invite_token text unique
 );
 
 create table if not exists match_events (
@@ -278,6 +280,29 @@ create table if not exists bonus_messages (
 );
 
 create index if not exists bonus_messages_request_idx on bonus_messages(request_id, created_at);
+`,
+  },
+  {
+    name: "009_secret_matches.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'is_secret'
+  ) then
+    alter table matches add column is_secret boolean not null default false;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'invite_token'
+  ) then
+    alter table matches add column invite_token text unique;
+  end if;
+end $$;
+
+create index if not exists matches_invite_token_idx on matches(invite_token);
+create index if not exists matches_secret_idx on matches(is_secret);
 `,
   },
 ];
