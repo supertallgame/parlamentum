@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CUP_COUNTRIES } from "@/lib/countries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 
 export function TeamDesk() {
   const [username, setUsername] = useState("");
@@ -77,8 +78,8 @@ export function TeamDesk() {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="Invite code"
           />
-          <select
-            className="flex h-10 w-full rounded-md border border-white/15 bg-black/30 px-3 text-sm text-white"
+          <SelectField
+            className="w-full"
             value={country}
             onChange={(e) => setCountry(e.target.value)}
           >
@@ -88,7 +89,7 @@ export function TeamDesk() {
                 {c}
               </option>
             ))}
-          </select>
+          </SelectField>
           <Button
             className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
             disabled={busy}

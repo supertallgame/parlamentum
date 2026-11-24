@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import {
   MatchTerminal,
   type TerminalPublic,
@@ -323,8 +324,8 @@ export function PresidentDesk() {
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
               >
                 <span className="flex-1 text-sm text-white">{m.display_name}</span>
-                <select
-                  className="h-8 rounded-md border border-white/15 bg-black/40 px-2 text-xs text-white"
+                <SelectField
+                  className="h-8 w-auto text-xs"
                   disabled={busy || matchLocked}
                   defaultValue=""
                   onChange={(e) => {
@@ -344,7 +345,7 @@ export function PresidentDesk() {
                       {p}
                     </option>
                   ))}
-                </select>
+                </SelectField>
                 <Button
                   size="sm"
                   variant="outline"

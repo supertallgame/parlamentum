@@ -5,6 +5,7 @@ import { NATION_COLORS } from "@/lib/colors";
 import { CUP_COUNTRIES } from "@/lib/countries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 
 type PlayerAccount = {
   id: string;
@@ -434,8 +435,7 @@ export function AdminDesk() {
             maxLength={32}
             autoComplete="off"
           />
-          <select
-            className="h-10 rounded-md border border-white/15 bg-black/30 px-2 text-sm text-white"
+          <SelectField
             value={form.country}
             onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}
           >
@@ -444,7 +444,7 @@ export function AdminDesk() {
                 {c}
               </option>
             ))}
-          </select>
+          </SelectField>
           <div className="flex flex-wrap gap-2 self-center">
             {NATION_COLORS.map((c) => (
               <button
@@ -546,8 +546,7 @@ export function AdminDesk() {
           Matches
         </h2>
         <div className="flex flex-wrap gap-2">
-          <select
-            className="h-10 rounded-md border border-white/15 bg-black/30 px-2 text-sm text-white"
+          <SelectField
             value={home}
             onChange={(e) => setHome(e.target.value)}
           >
@@ -556,9 +555,8 @@ export function AdminDesk() {
                 {c}
               </option>
             ))}
-          </select>
-          <select
-            className="h-10 rounded-md border border-white/15 bg-black/30 px-2 text-sm text-white"
+          </SelectField>
+          <SelectField
             value={away}
             onChange={(e) => setAway(e.target.value)}
           >
@@ -567,7 +565,7 @@ export function AdminDesk() {
                 {c}
               </option>
             ))}
-          </select>
+          </SelectField>
           <Button onClick={createMatch}>Create match</Button>
         </div>
         <div className="space-y-2">
