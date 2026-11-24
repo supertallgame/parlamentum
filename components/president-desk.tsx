@@ -9,14 +9,13 @@ import {
   MatchTerminal,
   type TerminalPublic,
 } from "@/components/match-terminal";
-import { BENCH_MAX } from "@/lib/constants";
 import { FIELD_POSITIONS } from "@/lib/positions";
 
 type President = { id: string; username: string; country: string };
 type Member = {
   id: string;
   display_name: string;
-  slot_kind: "position" | "bench";
+  slot_kind: "position" | "unassigned";
   position: string | null;
 };
 type MatchView = {
@@ -39,7 +38,6 @@ export function PresidentDesk() {
   const [matchLocked, setMatchLocked] = useState(false);
   const [matches, setMatches] = useState<MatchView[]>([]);
   const [code, setCode] = useState("");
-  const [newName, setNewName] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -127,22 +125,21 @@ export function PresidentDesk() {
     setRoster([]);
   }
 
-  async function rosterAction(body: Record<string, unknown>) {
+  async function place(memberId: string, position: string | null) {
     setBusy(true);
     setMsg("");
     try {
       const res = await fetch("/api/president/roster", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ action: "assign", memberId, position }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setMsg(data.error || "Update failed");
+        setMsg(data.error || "Could not place player");
         return;
       }
       setRoster(data.roster || []);
-      setNewName("");
     } finally {
       setBusy(false);
     }
@@ -208,7 +205,7 @@ export function PresidentDesk() {
       (m.home === president.country || m.away === president.country),
   );
   const field = roster.filter((m) => m.slot_kind === "position");
-  const bench = roster.filter((m) => m.slot_kind === "bench");
+  const unassigned = roster.filter((m) => m.slot_kind === "unassigned");
   const taken = new Set(field.map((m) => m.position).filter(Boolean));
 
   return (
@@ -223,7 +220,7 @@ export function PresidentDesk() {
           </h1>
           <p className="text-sm text-white/60">
             Signed in as {president.username}
-            {matchLocked ? " · roster locked (match live)" : ""}
+            {matchLocked ? " · positions locked (match live)" : ""}
           </p>
         </div>
         <Button
@@ -270,58 +267,20 @@ export function PresidentDesk() {
         )}
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
+      {unassigned.length > 0 && (
+        <section className="space-y-3">
           <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-            Starting XI
+            Players to place
           </h2>
+          <p className="text-sm text-white/55">
+            Your nation&apos;s players. Place each one on a spot before kickoff
+            — they leave this list once positioned.
+          </p>
           <ul className="space-y-2">
-            {FIELD_POSITIONS.map((pos) => {
-              const holder = field.find((m) => m.position === pos);
-              return (
-                <li
-                  key={pos}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
-                >
-                  <span className="font-mono text-xs text-emerald-300">{pos}</span>
-                  <span className="flex-1 text-sm text-white">
-                    {holder?.display_name || "— empty —"}
-                  </span>
-                  {holder && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-white/20 bg-transparent text-white"
-                      disabled={busy || matchLocked}
-                      onClick={() =>
-                        void rosterAction({
-                          action: "assign",
-                          memberId: holder.id,
-                          position: null,
-                        })
-                      }
-                    >
-                      To bench
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        <div className="space-y-3">
-          <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-            Bench ({bench.length}/{BENCH_MAX})
-          </h2>
-          {bench.length === 0 && (
-            <p className="text-sm text-white/50">No one on the bench.</p>
-          )}
-          <ul className="space-y-2">
-            {bench.map((m) => (
+            {unassigned.map((m) => (
               <li
                 key={m.id}
-                className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-2"
               >
                 <span className="flex-1 text-sm text-white">{m.display_name}</span>
                 <SelectField
@@ -331,71 +290,97 @@ export function PresidentDesk() {
                   onChange={(e) => {
                     const v = e.target.value;
                     if (!v) return;
-                    void rosterAction({
-                      action: "assign",
-                      memberId: m.id,
-                      position: v,
-                    });
+                    void place(m.id, v);
                     e.target.value = "";
                   }}
                 >
-                  <option value="">Place…</option>
+                  <option value="">Place on…</option>
                   {FIELD_POSITIONS.filter((p) => !taken.has(p)).map((p) => (
                     <option key={p} value={p}>
                       {p}
                     </option>
                   ))}
                 </SelectField>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="border-white/20 bg-transparent text-white"
-                  disabled={busy || matchLocked}
-                  onClick={() =>
-                    void rosterAction({ action: "remove", memberId: m.id })
-                  }
-                >
-                  Remove
-                </Button>
               </li>
             ))}
           </ul>
-
-          <form
-            className="flex gap-2 pt-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void rosterAction({ action: "add", displayName: newName });
-            }}
-          >
-            <Input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Add player name"
-              maxLength={32}
-              disabled={busy || matchLocked || bench.length >= BENCH_MAX}
-              className="bg-black/20"
-            />
-            <Button
-              type="submit"
-              className="bg-emerald-500 text-black hover:bg-emerald-400"
-              disabled={
-                busy ||
-                matchLocked ||
-                newName.trim().length < 2 ||
-                bench.length >= BENCH_MAX
-              }
-            >
-              Add
-            </Button>
-          </form>
           {matchLocked && (
             <p className="text-xs text-amber-300/90">
-              Match live — you can watch, but you can&apos;t move bench players
-              into positions until full time.
+              Match live — positions are locked until full time.
             </p>
           )}
-        </div>
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Starting XI
+        </h2>
+        <p className="text-sm text-white/55">
+          You can move people between spots before or after a match — never
+          while one is live.
+        </p>
+        <ul className="space-y-2">
+          {FIELD_POSITIONS.map((pos) => {
+            const holder = field.find((m) => m.position === pos);
+            return (
+              <li
+                key={pos}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
+              >
+                <span className="font-mono text-xs text-emerald-300">{pos}</span>
+                <span className="flex-1 text-sm text-white">
+                  {holder?.display_name || "— empty —"}
+                </span>
+                {holder && (
+                  <>
+                    <SelectField
+                      className="h-8 w-auto text-xs"
+                      disabled={busy || matchLocked}
+                      defaultValue=""
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        void place(holder.id, v);
+                        e.target.value = "";
+                      }}
+                    >
+                      <option value="">Move to…</option>
+                      {FIELD_POSITIONS.filter((p) => p !== pos && !taken.has(p)).map(
+                        (p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ),
+                      )}
+                    </SelectField>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-white/20 bg-transparent text-white"
+                      disabled={busy || matchLocked}
+                      onClick={() => void place(holder.id, null)}
+                    >
+                      Back to list
+                    </Button>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {unassigned.length === 0 && field.length > 0 && (
+          <p className="text-xs text-white/45">
+            Everyone is placed. The player list is hidden until someone returns
+            to it.
+          </p>
+        )}
+        {unassigned.length === 0 && field.length === 0 && (
+          <p className="text-sm text-white/50">
+            No players for {president.country} yet. An admin must create player
+            accounts for your country first.
+          </p>
+        )}
       </section>
     </main>
   );

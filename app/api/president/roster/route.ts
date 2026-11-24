@@ -1,13 +1,8 @@
 import { err, json } from "@/lib/api";
 import { requirePresident } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
-import {
-  addMember,
-  assignPosition,
-  listRoster,
-  removeMember,
-} from "@/lib/roster";
 import { FIELD_POSITIONS, type FieldPosition } from "@/lib/positions";
+import { assignPosition, listRoster } from "@/lib/roster";
 
 export async function GET() {
   try {
@@ -34,36 +29,27 @@ export async function POST(req: Request) {
   }
 
   const body = (await req.json().catch(() => null)) as {
-    action?: "add" | "assign" | "remove";
-    displayName?: string;
+    action?: "assign";
     memberId?: string;
     position?: string | null;
   } | null;
 
+  if (body?.action !== "assign") {
+    return err("Presidents can only place players on positions");
+  }
+  if (!body.memberId) return err("memberId required");
+
   try {
-    if (body?.action === "add") {
-      const member = await addMember(
-        president.country,
-        body.displayName || "",
-      );
-      return json({ ok: true, member, roster: await listRoster(president.country) });
-    }
-    if (body?.action === "remove") {
-      if (!body.memberId) return err("memberId required");
-      await removeMember(president.country, body.memberId);
-      return json({ ok: true, roster: await listRoster(president.country) });
-    }
-    if (body?.action === "assign") {
-      if (!body.memberId) return err("memberId required");
-      const pos =
-        body.position === null || body.position === "" || body.position === "bench"
-          ? null
-          : (body.position as FieldPosition);
-      if (pos && !FIELD_POSITIONS.includes(pos)) return err("Invalid position");
-      await assignPosition(president.country, body.memberId, pos);
-      return json({ ok: true, roster: await listRoster(president.country) });
-    }
-    return err("action must be add, assign, or remove");
+    const pos =
+      body.position === null ||
+      body.position === "" ||
+      body.position === "unassigned" ||
+      body.position === "bench"
+        ? null
+        : (body.position as FieldPosition);
+    if (pos && !FIELD_POSITIONS.includes(pos)) return err("Invalid position");
+    await assignPosition(president.country, body.memberId, pos);
+    return json({ ok: true, roster: await listRoster(president.country) });
   } catch (e) {
     return err(e instanceof Error ? e.message : "Roster update failed", 400);
   }

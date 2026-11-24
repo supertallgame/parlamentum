@@ -67,6 +67,9 @@ export function AdminDesk() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [acceptCodes, setAcceptCodes] = useState<Record<string, string>>({});
+  const [presEdits, setPresEdits] = useState<
+    Record<string, { username: string; country: string }>
+  >({});
 
   const load = useCallback(async () => {
     const meRes = await fetch("/api/admin/me");
@@ -210,6 +213,70 @@ export function AdminDesk() {
     });
     const data = await res.json();
     if (!res.ok) setMsg(data.error || "Failed");
+    await load();
+  }
+
+  function liveCountries(): Set<string> {
+    return new Set(
+      (dash?.matches || [])
+        .filter((m) => m.status === "live")
+        .flatMap((m) => [m.home_country, m.away_country]),
+    );
+  }
+
+  function presDraft(p: {
+    id: string;
+    username: string;
+    country: string;
+  }) {
+    return (
+      presEdits[p.id] || { username: p.username, country: p.country }
+    );
+  }
+
+  async function savePresident(presidentId: string) {
+    const p = (dash?.presidents || []).find((x) => x.id === presidentId);
+    if (!p) return;
+    const draft = presDraft(p);
+    const res = await fetch("/api/admin/presidents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "update",
+        presidentId,
+        username: draft.username,
+        country: draft.country,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Could not update president");
+      return;
+    }
+    setMsg(`Updated ${data.president.username} → ${data.president.country}`);
+    setPresEdits((e) => {
+      const next = { ...e };
+      delete next[presidentId];
+      return next;
+    });
+    await load();
+  }
+
+  async function deletePresident(presidentId: string, label: string) {
+    if (!confirm(`Delete president ${label}? Their squad roster is removed.`)) {
+      return;
+    }
+    const res = await fetch("/api/admin/presidents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete", presidentId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Could not delete president");
+      return;
+    }
+    setMsg(`Deleted president ${label}`);
     await load();
   }
 
@@ -384,30 +451,88 @@ export function AdminDesk() {
           Presidents &amp; codes
         </h2>
         <p className="text-sm text-white/55">
-          Visible to every admin. Share the code with the president so they can
-          open /president.
+          Rename, reassign country (moves the whole squad), or delete. Locked
+          while that country has a live match. Codes stay visible for every
+          admin.
         </p>
         {(dash?.presidents?.length ?? 0) === 0 ? (
           <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
             No presidents yet.
           </p>
         ) : (
-          <ul className="space-y-2">
-            {dash!.presidents!.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
-              >
-                <div>
-                  <p className="text-sm text-white">
-                    {p.username} · {p.country}
-                  </p>
-                </div>
-                <span className="font-mono text-sm text-emerald-300">
-                  {p.access_code}
-                </span>
-              </li>
-            ))}
+          <ul className="space-y-3">
+            {dash!.presidents!.map((p) => {
+              const locked = liveCountries().has(p.country);
+              const draft = presDraft(p);
+              return (
+                <li
+                  key={p.id}
+                  className="space-y-2 rounded-lg border border-white/10 bg-black/30 px-3 py-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-sm text-emerald-300">
+                      code {p.access_code}
+                    </span>
+                    {locked && (
+                      <span className="text-xs text-amber-300">
+                        Live match — edits locked
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      value={draft.username}
+                      disabled={locked}
+                      onChange={(e) =>
+                        setPresEdits((ed) => ({
+                          ...ed,
+                          [p.id]: { ...draft, username: e.target.value },
+                        }))
+                      }
+                      placeholder="President name"
+                      className="h-9 max-w-[12rem] bg-black/20"
+                      maxLength={32}
+                    />
+                    <SelectField
+                      className="h-9"
+                      value={draft.country}
+                      disabled={locked}
+                      onChange={(e) =>
+                        setPresEdits((ed) => ({
+                          ...ed,
+                          [p.id]: { ...draft, country: e.target.value },
+                        }))
+                      }
+                    >
+                      {CUP_COUNTRIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </SelectField>
+                    <Button
+                      size="sm"
+                      className="bg-emerald-500 text-black hover:bg-emerald-400"
+                      disabled={locked}
+                      onClick={() => void savePresident(p.id)}
+                    >
+                      Save
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-red-400/40 bg-transparent text-red-300"
+                      disabled={locked}
+                      onClick={() =>
+                        void deletePresident(p.id, `${p.username} (${p.country})`)
+                      }
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
