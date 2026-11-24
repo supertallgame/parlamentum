@@ -27,6 +27,12 @@ type Dash = {
     minute: number;
   }[];
   byCountry: Record<string, { username: string; color: string }[]>;
+  registrations?: {
+    id: string;
+    username: string;
+    country: string | null;
+    status: string;
+  }[];
 };
 
 const emptyForm: {
@@ -199,6 +205,30 @@ export function AdminDesk() {
     await load();
   }
 
+  async function decideRegistration(
+    applicationId: string,
+    action: "accept" | "reject",
+  ) {
+    const res = await fetch("/api/admin/applications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ applicationId, action }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Failed");
+      return;
+    }
+    if (action === "accept" && data.inviteCode) {
+      setMsg(
+        `Accepted ${data.username}${data.country ? ` (${data.country})` : ""} — code: ${data.inviteCode}`,
+      );
+    } else {
+      setMsg("Registration rejected");
+    }
+    await load();
+  }
+
   if (!authed) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-4">
@@ -271,6 +301,50 @@ export function AdminDesk() {
         <p className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white/80">
           {msg}
         </p>
+      )}
+
+      {(dash?.registrations?.length ?? 0) > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+            Country registrations
+          </h2>
+          <p className="text-sm text-white/55">
+            From /register — accept to create a player code (they should also
+            message you on Parlamentum).
+          </p>
+          <ul className="space-y-2">
+            {dash!.registrations!.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
+              >
+                <div>
+                  <p className="text-sm text-white">{r.username}</p>
+                  <p className="text-xs text-emerald-300/80">
+                    {r.country || "No country"}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    className="bg-emerald-500 text-black hover:bg-emerald-400"
+                    onClick={() => void decideRegistration(r.id, "accept")}
+                  >
+                    Accept
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-white/20 bg-transparent text-white"
+                    onClick={() => void decideRegistration(r.id, "reject")}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="space-y-4">

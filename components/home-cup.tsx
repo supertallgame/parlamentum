@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
@@ -96,17 +97,25 @@ export function HomeCup() {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:px-8">
-      <header className="space-y-3">
-        <p className="text-xs uppercase tracking-[0.25em] text-emerald-300/80">
-          Parlamentum Cup
-        </p>
-        <h1 className="font-[family-name:var(--font-fraunces)] text-4xl leading-tight text-white sm:text-5xl">
-          World Cup
-        </h1>
-        <p className="max-w-2xl text-base text-white/70">
-          Watch live text matches. Players enter the code from an admin to open
-          the player desk.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-3">
+          <p className="text-xs uppercase tracking-[0.25em] text-emerald-300/80">
+            Parlamentum Cup
+          </p>
+          <h1 className="font-[family-name:var(--font-fraunces)] text-4xl leading-tight text-white sm:text-5xl">
+            World Cup
+          </h1>
+          <p className="max-w-2xl text-base text-white/70">
+            Watch live terminal matches. Register your country, then enter the
+            player code from an admin to open the desk.
+          </p>
+        </div>
+        <Button
+          asChild
+          className="bg-emerald-500 text-black hover:bg-emerald-400"
+        >
+          <Link href="/register">Register</Link>
+        </Button>
       </header>
 
       <section className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr]">
@@ -200,6 +209,16 @@ export function HomeCup() {
             </Button>
             {msg && <p className="text-sm text-red-300">{msg}</p>}
           </form>
+          <p className="mt-4 text-sm text-white/55">
+            No code yet?{" "}
+            <Link
+              href="/register"
+              className="text-emerald-300 underline-offset-4 hover:underline"
+            >
+              Register your country
+            </Link>{" "}
+            and message Supertallgamer on Parlamentum (Goiás, Brazil).
+          </p>
         </aside>
       </section>
     </main>

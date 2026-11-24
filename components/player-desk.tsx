@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  MatchTerminal,
+  type TerminalPublic,
+} from "@/components/match-terminal";
 
 type Player = {
   id: string;
@@ -30,6 +34,7 @@ type MatchView = {
   awayScore: number;
   minute: number;
   events: { minute: number; body: string }[];
+  terminal: TerminalPublic | null;
 };
 
 export function PlayerDesk() {
@@ -41,6 +46,7 @@ export function PlayerDesk() {
   const [matches, setMatches] = useState<MatchView[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [choiceBusy, setChoiceBusy] = useState(false);
   const chatEnd = useRef<HTMLDivElement>(null);
 
   const kickOut = useCallback(async () => {
@@ -99,12 +105,35 @@ export function PlayerDesk() {
       if (!stop && data.matches) setMatches(data.matches);
     }
     pullMatches();
-    const t = setInterval(pullMatches, 4000);
+    // Terminal clock needs ~1s polls so deadlines / youDecide stay live
+    const t = setInterval(pullMatches, 1000);
     return () => {
       stop = true;
       clearInterval(t);
     };
   }, []);
+
+  async function sendChoice(matchId: string, choice: string) {
+    setChoiceBusy(true);
+    setMsg("");
+    try {
+      const res = await fetch(`/api/matches/${matchId}/choice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ choice }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMsg(data.error || "Choice failed");
+        return;
+      }
+      const refresh = await fetch("/api/matches");
+      const next = await refresh.json();
+      if (next.matches) setMatches(next.matches);
+    } finally {
+      setChoiceBusy(false);
+    }
+  }
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth" });
@@ -194,28 +223,46 @@ export function PlayerDesk() {
               No live matches yet. Stay tuned.
             </p>
           )}
-          {live.map((m) => (
-            <article
-              key={m.id}
-              className="rounded-xl border border-emerald-400/25 bg-black/35 p-4"
-            >
-              <p className="text-xs uppercase tracking-wider text-emerald-300">
-                Live · {m.minute}&apos;
-              </p>
-              <h3 className="mt-1 font-[family-name:var(--font-fraunces)] text-lg text-white">
-                {m.home} {m.homeScore}–{m.awayScore} {m.away}
-              </h3>
-              <ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-sm text-white/75">
-                {(m.events.length ? m.events : [{ minute: 0, body: "Kickoff soon…" }])
-                  .slice(-8)
-                  .map((e, i) => (
-                    <li key={`${m.id}-${i}`} className="border-l border-white/15 pl-3">
-                      {e.body}
-                    </li>
-                  ))}
-              </ul>
-            </article>
-          ))}
+          {live.map((m) =>
+            m.terminal ? (
+              <MatchTerminal
+                key={m.id}
+                matchId={m.id}
+                home={m.home}
+                away={m.away}
+                terminal={m.terminal}
+                onChoose={sendChoice}
+                busy={choiceBusy}
+              />
+            ) : (
+              <article
+                key={m.id}
+                className="rounded-xl border border-emerald-400/25 bg-black/35 p-4"
+              >
+                <p className="text-xs uppercase tracking-wider text-emerald-300">
+                  Live · {m.minute}&apos;
+                </p>
+                <h3 className="mt-1 font-[family-name:var(--font-fraunces)] text-lg text-white">
+                  {m.home} {m.homeScore}–{m.awayScore} {m.away}
+                </h3>
+                <ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-sm text-white/75">
+                  {(m.events.length
+                    ? m.events
+                    : [{ minute: 0, body: "Kickoff soon…" }]
+                  )
+                    .slice(-8)
+                    .map((e, i) => (
+                      <li
+                        key={`${m.id}-${i}`}
+                        className="border-l border-white/15 pl-3"
+                      >
+                        {e.body}
+                      </li>
+                    ))}
+                </ul>
+              </article>
+            ),
+          )}
 
           <div className="rounded-xl border border-white/10 bg-white/5 p-4">
             <h2 className="font-[family-name:var(--font-fraunces)] text-lg text-white">

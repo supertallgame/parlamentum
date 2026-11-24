@@ -1,7 +1,15 @@
 import { json } from "@/lib/api";
+import { getPlayerSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { persistAdvance } from "@/lib/match-runtime";
+import {
+  toPublicTerminal,
+  type TerminalState,
+} from "@/lib/terminal-match";
 
 export async function GET() {
+  const player = await getPlayerSession();
+
   const matches = await sql<{
     id: string;
     home_country: string;
@@ -10,8 +18,9 @@ export async function GET() {
     home_score: number;
     away_score: number;
     minute: number;
+    terminal_state: TerminalState | null;
   }>(
-    `select id, home_country, away_country, status, home_score, away_score, minute
+    `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
      from matches
      where status in ('live', 'scheduled', 'finished')
      order by
@@ -20,52 +29,73 @@ export async function GET() {
      limit 20`,
   );
 
-  const liveIds = matches.filter((m) => m.status === "live").map((m) => m.id);
-  let events: {
+  const out: {
     id: string;
-    match_id: string;
+    home: string;
+    away: string;
+    status: string;
+    homeScore: number;
+    awayScore: number;
     minute: number;
-    body: string;
+    events: { minute: number; body: string }[];
+    terminal: ReturnType<typeof toPublicTerminal> | null;
   }[] = [];
 
-  if (liveIds.length) {
-    const all: {
-      id: string;
-      match_id: string;
-      minute: number;
-      body: string;
-    }[] = [];
-    for (const mid of liveIds) {
-      const rows = await sql<{
-        id: string;
-        match_id: string;
-        minute: number;
-        body: string;
-      }>(
-        `select id, match_id, minute, body from match_events where match_id = $1 order by created_at asc`,
-        [mid],
+  for (const m of matches) {
+    let status = m.status;
+    let homeScore = m.home_score;
+    let awayScore = m.away_score;
+    let minute = m.minute;
+    let state = m.terminal_state;
+
+    if (status === "live" && state) {
+      const res = await persistAdvance(
+        m.id,
+        m.home_country,
+        m.away_country,
+        homeScore,
+        awayScore,
+        state,
+        true,
       );
-      all.push(...rows);
+      state = res.state;
+      homeScore = res.homeScore;
+      awayScore = res.awayScore;
+      minute = res.minute;
+      if (res.finished) status = "finished";
     }
-    events = all;
-  }
 
-  const byMatch: Record<string, { minute: number; body: string }[]> = {};
-  for (const e of events) {
-    byMatch[e.match_id] ??= [];
-    byMatch[e.match_id].push({ minute: e.minute, body: e.body });
-  }
+    const events =
+      state?.log?.map((l) => ({ minute: l.minute, body: l.body })) ??
+      (
+        await sql<{ minute: number; body: string }>(
+          `select minute, body from match_events where match_id = $1 order by created_at asc`,
+          [m.id],
+        )
+      );
 
-  return json({
-    matches: matches.map((m) => ({
+    const terminal =
+      state && (status === "live" || status === "finished")
+        ? toPublicTerminal({
+            state,
+            homeScore,
+            awayScore,
+            playerId: player?.id ?? null,
+          })
+        : null;
+
+    out.push({
       id: m.id,
       home: m.home_country,
       away: m.away_country,
-      status: m.status,
-      homeScore: m.home_score,
-      awayScore: m.away_score,
-      minute: m.minute,
-      events: byMatch[m.id] || [],
-    })),
-  });
+      status,
+      homeScore,
+      awayScore,
+      minute,
+      events,
+      terminal,
+    });
+  }
+
+  return json({ matches: out });
 }

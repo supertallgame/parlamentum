@@ -43,6 +43,20 @@ export async function GET() {
      from matches order by created_at desc`,
   );
 
+  const registrations = await sql<{
+    id: string;
+    username: string;
+    country: string | null;
+    status: string;
+    created_at: string;
+  }>(
+    `select id, username, country, status, created_at::text as created_at
+     from applications
+     where status = 'pending'
+     order by created_at desc
+     limit 50`,
+  );
+
   const byCountry: Record<string, { username: string; color: string }[]> = {};
   for (const p of players) {
     const key = p.country || "Unassigned";
@@ -50,5 +64,5 @@ export async function GET() {
     byCountry[key].push({ username: p.username, color: p.color });
   }
 
-  return json({ players, admins, matches, byCountry });
+  return json({ players, admins, matches, byCountry, registrations });
 }

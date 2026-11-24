@@ -15,6 +15,7 @@ create table if not exists admin_sessions (
 create table if not exists applications (
   id text primary key,
   username text not null unique,
+  country text,
   status text not null default 'pending',
   invite_code text,
   created_at timestamptz not null default now(),
@@ -42,6 +43,7 @@ create table if not exists matches (
   minute int not null default 0,
   started_at timestamptz,
   ended_at timestamptz,
+  terminal_state jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -98,6 +100,34 @@ create table if not exists chat_messages (
 );
 
 create index if not exists chat_messages_created_idx on chat_messages(created_at);
+`,
+  },
+  {
+    name: "004_terminal_match.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'terminal_state'
+  ) then
+    alter table matches add column terminal_state jsonb;
+  end if;
+end $$;
+`,
+  },
+  {
+    name: "005_register_country.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'applications' and column_name = 'country'
+  ) then
+    alter table applications add column country text;
+  end if;
+end $$;
 `,
   },
 ];

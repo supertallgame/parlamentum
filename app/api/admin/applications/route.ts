@@ -26,10 +26,14 @@ export async function POST(req: Request) {
     return err("applicationId and action required");
   }
 
-  const apps = await sql<{ id: string; username: string; status: string }>(
-    `select id, username, status from applications where id = $1`,
-    [applicationId],
-  );
+  const apps = await sql<{
+    id: string;
+    username: string;
+    country: string | null;
+    status: string;
+  }>(`select id, username, country, status from applications where id = $1`, [
+    applicationId,
+  ]);
   const app = apps[0];
   if (!app) return err("Application not found", 404);
   if (app.status !== "pending") return err("Already decided");
@@ -54,15 +58,21 @@ export async function POST(req: Request) {
   );
   if (!existing[0]) {
     await sql(
-      `insert into players (id, username, invite_code) values ($1, $2, $3)`,
-      [id("plr"), app.username, code],
+      `insert into players (id, username, invite_code, country) values ($1, $2, $3, $4)`,
+      [id("plr"), app.username, code, app.country],
     );
   } else {
-    await sql(`update players set invite_code = $1 where id = $2`, [
-      code,
-      existing[0].id,
-    ]);
+    await sql(
+      `update players set invite_code = $1, country = coalesce($2, country) where id = $3`,
+      [code, app.country, existing[0].id],
+    );
   }
 
-  return json({ ok: true, status: "accepted", inviteCode: code, username: app.username });
+  return json({
+    ok: true,
+    status: "accepted",
+    inviteCode: code,
+    username: app.username,
+    country: app.country,
+  });
 }

@@ -1,0 +1,673 @@
+/** Event-driven terminal football — 90' in 180 real seconds (2s = 1'). */
+
+export const REAL_MS_PER_GAME_MINUTE = 2000;
+export const MATCH_GAME_MINUTES = 90;
+export const CHOICE_WINDOW_MS = 8000; // 4 game minutes to answer
+
+export const POSITIONS = [
+  "GK",
+  "LB",
+  "CB1",
+  "CB2",
+  "RB",
+  "CM1",
+  "CM2",
+  "CM3",
+  "LW",
+  "ST",
+  "RW",
+] as const;
+
+export type Position = (typeof POSITIONS)[number];
+export type Side = "home" | "away";
+export type ChoiceKey = "A" | "B" | "C" | "D";
+export type ShotLane = "L" | "M" | "R";
+
+export type Seat = {
+  kind: "human" | "bot";
+  playerId: string | null;
+  username: string;
+};
+
+export type Option = {
+  key: ChoiceKey;
+  label: string;
+  /** Pass / dribble success rate 0–1. Shots ignore this. */
+  successRate?: number;
+  /** Shot lane if this option is a shot. */
+  shotLane?: ShotLane;
+  /** Abort chance / safe recycle. */
+  abort?: boolean;
+};
+
+export type PendingEvent = {
+  id: string;
+  minute: number;
+  kind: "build" | "shot" | "save";
+  side: Side;
+  position: Position;
+  options: Option[];
+  deadlineMs: number;
+  shotLane?: ShotLane;
+  shooterName?: string;
+};
+
+export type TerminalState = {
+  version: 1;
+  startedAtMs: number;
+  possession: Side;
+  lineup: { home: Record<Position, Seat>; away: Record<Position, Seat> };
+  pending: PendingEvent | null;
+  /** Game minutes at which a new event should spawn (ascending). */
+  schedule: number[];
+  scheduleIndex: number;
+  log: { minute: number; body: string }[];
+};
+
+export type PublicTerminal = {
+  minute: number;
+  clockLabel: string;
+  homeScore: number;
+  awayScore: number;
+  possession: Side;
+  pending: null | {
+    id: string;
+    minute: number;
+    kind: PendingEvent["kind"];
+    side: Side;
+    position: Position;
+    actor: string;
+    options: { key: ChoiceKey; label: string }[];
+    secondsLeft: number;
+    youDecide: boolean;
+  };
+  log: { minute: number; body: string }[];
+  finished: boolean;
+};
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashSeed(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pick<T>(rng: () => number, arr: readonly T[]): T {
+  return arr[Math.floor(rng() * arr.length)]!;
+}
+
+function clampMinute(m: number) {
+  return Math.max(0, Math.min(MATCH_GAME_MINUTES, m));
+}
+
+export function gameMinuteNow(startedAtMs: number, nowMs = Date.now()): number {
+  return clampMinute(Math.floor((nowMs - startedAtMs) / REAL_MS_PER_GAME_MINUTE));
+}
+
+export function clockLabel(minute: number): string {
+  if (minute >= 90) return "90:00";
+  const m = Math.floor(minute);
+  return `${String(m).padStart(2, "0")}:00`;
+}
+
+/** ~10 events / match → a few shot chances → typical 0–3 goals per side. */
+export function buildSchedule(matchId: string): number[] {
+  const rng = mulberry32(hashSeed(matchId + ":sched"));
+  const out: number[] = [];
+  let t = 4 + Math.floor(rng() * 4); // first event 4–7'
+  while (t < 88) {
+    out.push(t);
+    t += 7 + Math.floor(rng() * 5); // every 7–11'
+  }
+  if (out[out.length - 1]! < 85) out.push(86 + Math.floor(rng() * 3));
+  return out;
+}
+
+const OUTFIELD: Position[] = POSITIONS.filter((p) => p !== "GK");
+const ATTACKERS: Position[] = ["LW", "ST", "RW", "CM1", "CM2", "CM3"];
+const MIDFIELD: Position[] = ["CM1", "CM2", "CM3", "LW", "RW"];
+
+function botName(side: Side, pos: Position) {
+  return `${side === "home" ? "H" : "A"}-${pos}`;
+}
+
+export function defaultLineup(
+  homeName: string,
+  awayName: string,
+  humans: { playerId: string; username: string; country: string; side: Side }[] = [],
+): TerminalState["lineup"] {
+  const mk = (side: Side, country: string) => {
+    const seats = {} as Record<Position, Seat>;
+    for (const pos of POSITIONS) {
+      seats[pos] = {
+        kind: "bot",
+        playerId: null,
+        username: `${country.slice(0, 12)} ${pos}`,
+      };
+    }
+    const pool = humans.filter((h) => h.side === side);
+    const order: Position[] = ["ST", "CM2", "GK", "LW", "RW", "CB1", "CM1", "CM3", "LB", "RB", "CB2"];
+    let i = 0;
+    for (const h of pool) {
+      const pos = order[i++] ?? pick(() => Math.random(), POSITIONS);
+      seats[pos] = { kind: "human", playerId: h.playerId, username: h.username };
+    }
+    return seats;
+  };
+  return { home: mk("home", homeName), away: mk("away", awayName) };
+}
+
+function buildOptions(): Option[] {
+  return [
+    { key: "A", label: "Short pass", successRate: 0.78 },
+    { key: "B", label: "Long ball", successRate: 0.52 },
+    { key: "C", label: "Dribble", successRate: 0.6 },
+    { key: "D", label: "Safe recycle", successRate: 0.92, abort: true },
+  ];
+}
+
+function shotOptions(): Option[] {
+  return [
+    { key: "A", label: "Shoot LEFT", shotLane: "L" },
+    { key: "B", label: "Shoot MIDDLE", shotLane: "M" },
+    { key: "C", label: "Shoot RIGHT", shotLane: "R" },
+    { key: "D", label: "Pass it off", abort: true, successRate: 1 },
+  ];
+}
+
+function saveOptions(): Option[] {
+  return [
+    { key: "A", label: "Dive LEFT", shotLane: "L" },
+    { key: "B", label: "Stay MIDDLE", shotLane: "M" },
+    { key: "C", label: "Dive RIGHT", shotLane: "R" },
+    { key: "D", label: "Guess LEFT", shotLane: "L" }, // D duplicates a lane so keeper isn't forced middle
+  ];
+}
+
+function laneLabel(lane: ShotLane) {
+  return lane === "L" ? "LEFT" : lane === "M" ? "MIDDLE" : "RIGHT";
+}
+
+export function createTerminalState(opts: {
+  matchId: string;
+  home: string;
+  away: string;
+  humans?: { playerId: string; username: string; country: string; side: Side }[];
+  nowMs?: number;
+}): TerminalState {
+  const now = opts.nowMs ?? Date.now();
+  const rng = mulberry32(hashSeed(opts.matchId + ":kick"));
+  return {
+    version: 1,
+    startedAtMs: now,
+    possession: rng() < 0.5 ? "home" : "away",
+    lineup: defaultLineup(opts.home, opts.away, opts.humans),
+    pending: null,
+    schedule: buildSchedule(opts.matchId),
+    scheduleIndex: 0,
+    log: [
+      {
+        minute: 0,
+        body: `Kickoff — ${opts.home} vs ${opts.away}. Terminal match: 90' in 180s. Watch the feed.`,
+      },
+    ],
+  };
+}
+
+function actorSeat(state: TerminalState, side: Side, pos: Position): Seat {
+  return state.lineup[side][pos];
+}
+
+function spawnEvent(
+  state: TerminalState,
+  minute: number,
+  nowMs: number,
+  matchId: string,
+): TerminalState {
+  const rng = mulberry32(hashSeed(`${matchId}:${minute}:${state.scheduleIndex}`));
+  const side = state.possession;
+  // ~28% of events become shot chances — keeps scores in football range
+  const wantShot = rng() < 0.28;
+  if (wantShot) {
+    const pos = pick(rng, ATTACKERS);
+    const seat = actorSeat(state, side, pos);
+    const pending: PendingEvent = {
+      id: `evt_${minute}_${pos}`,
+      minute,
+      kind: "shot",
+      side,
+      position: pos,
+      options: shotOptions(),
+      deadlineMs: nowMs + CHOICE_WINDOW_MS,
+    };
+    return {
+      ...state,
+      pending,
+      log: [
+        ...state.log,
+        {
+          minute,
+          body: `${minute}' CHANCE — ${seat.username} (${pos}) has the ball in the box. A/B/C shoot · D pass it off.`,
+        },
+      ],
+    };
+  }
+
+  const pos = pick(rng, [...MIDFIELD, ...ATTACKERS]);
+  const seat = actorSeat(state, side, pos);
+  const pending: PendingEvent = {
+    id: `evt_${minute}_${pos}`,
+    minute,
+    kind: "build",
+    side,
+    position: pos,
+    options: buildOptions(),
+    deadlineMs: nowMs + CHOICE_WINDOW_MS,
+  };
+  return {
+    ...state,
+    pending,
+    log: [
+      ...state.log,
+      {
+        minute,
+        body: `${minute}' ${seat.username} (${pos}) on the ball — choose A/B/C/D.`,
+      },
+    ],
+  };
+}
+
+function botPick(pending: PendingEvent, matchId: string): ChoiceKey {
+  const rng = mulberry32(hashSeed(`${matchId}:bot:${pending.id}`));
+  if (pending.kind === "build") {
+    // Prefer short pass / safe slightly
+    const weights: ChoiceKey[] = ["A", "A", "A", "B", "C", "C", "D"];
+    return pick(rng, weights);
+  }
+  if (pending.kind === "shot") {
+    // Prefer corners; rarely abort
+    const weights: ChoiceKey[] = ["A", "A", "B", "C", "C", "A", "C"];
+    return pick(rng, weights);
+  }
+  // save — mix; slightly prefer middle historically? keep fair
+  return pick(rng, ["A", "B", "C", "D"] as ChoiceKey[]);
+}
+
+export type AdvanceResult = {
+  state: TerminalState;
+  homeScore: number;
+  awayScore: number;
+  minute: number;
+  finished: boolean;
+  newLog: { minute: number; body: string }[];
+};
+
+function applyChoice(
+  state: TerminalState,
+  choice: ChoiceKey,
+  homeScore: number,
+  awayScore: number,
+  matchId: string,
+  homeName: string,
+  awayName: string,
+): AdvanceResult {
+  const pending = state.pending!;
+  const opt = pending.options.find((o) => o.key === choice) ?? pending.options[0]!;
+  const seat = actorSeat(state, pending.side, pending.position);
+  const log: { minute: number; body: string }[] = [];
+  let hs = homeScore;
+  let as = awayScore;
+  let next: TerminalState = { ...state, pending: null };
+  const minute = pending.minute;
+  const team = pending.side === "home" ? homeName : awayName;
+  const other: Side = pending.side === "home" ? "away" : "home";
+
+  log.push({
+    minute,
+    body: `${minute}' ${seat.username} picks ${choice} — ${opt.label}.`,
+  });
+
+  if (pending.kind === "build") {
+    const rate = opt.successRate ?? 0.6;
+    const rng = mulberry32(hashSeed(`${matchId}:res:${pending.id}:${choice}`));
+    const ok = rng() < rate;
+    if (opt.abort) {
+      log.push({
+        minute,
+        body: `${minute}' Safe keep. ${team} reset possession.`,
+      });
+      next = { ...next, possession: pending.side };
+    } else if (ok) {
+      log.push({
+        minute,
+        body: `${minute}' ${opt.label} connects (${Math.round(rate * 100)}%). ${team} keep the ball.`,
+      });
+      next = { ...next, possession: pending.side };
+    } else {
+      log.push({
+        minute,
+        body: `${minute}' ${opt.label} fails (${Math.round(rate * 100)}%). Turnover!`,
+      });
+      next = { ...next, possession: other };
+    }
+  } else if (pending.kind === "shot") {
+    if (opt.abort) {
+      log.push({
+        minute,
+        body: `${minute}' ${seat.username} lays it off — chance gone.`,
+      });
+      next = { ...next, possession: pending.side };
+    } else {
+      const lane = opt.shotLane ?? "M";
+      const gk = actorSeat(state, other, "GK");
+      const savePending: PendingEvent = {
+        id: `${pending.id}_save`,
+        minute,
+        kind: "save",
+        side: other,
+        position: "GK",
+        options: saveOptions(),
+        deadlineMs: Date.now() + CHOICE_WINDOW_MS,
+        shotLane: lane,
+        shooterName: seat.username,
+      };
+      log.push({
+        minute,
+        body: `${minute}' SHOT ${laneLabel(lane)} from ${seat.username}! ${gk.username} must dive.`,
+      });
+      next = { ...next, pending: savePending };
+    }
+  } else if (pending.kind === "save") {
+    const dive = opt.shotLane ?? "M";
+    const shot = pending.shotLane ?? "M";
+    const saved = dive === shot;
+    // pending.side = keeper's side
+    if (saved) {
+      log.push({
+        minute,
+        body: `${minute}' SAVE! Keeper goes ${laneLabel(dive)} — smothers the ${laneLabel(shot)} shot.`,
+      });
+      next = { ...next, possession: pending.side };
+    } else {
+      if (pending.side === "home") as = awayScore + 1;
+      else hs = homeScore + 1;
+      const scorerTeam = pending.side === "home" ? awayName : homeName;
+      log.push({
+        minute,
+        body: `${minute}' GOAL! ${pending.shooterName} goes ${laneLabel(shot)}, keeper dived ${laneLabel(dive)}. ${scorerTeam} score — ${homeName} ${hs}–${as} ${awayName}.`,
+      });
+      next = { ...next, possession: pending.side };
+    }
+  }
+
+  next = { ...next, log: [...state.log, ...log] };
+  return {
+    state: next,
+    homeScore: hs,
+    awayScore: as,
+    minute,
+    finished: false,
+    newLog: log,
+  };
+}
+
+/**
+ * Advance match to wall-clock time: resolve timeouts, spawn scheduled events.
+ * Idempotent for a given nowMs.
+ */
+export function advanceTerminal(opts: {
+  matchId: string;
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  state: TerminalState;
+  nowMs?: number;
+}): AdvanceResult {
+  const now = opts.nowMs ?? Date.now();
+  let state = opts.state;
+  let hs = opts.homeScore;
+  let as = opts.awayScore;
+  const allNew: { minute: number; body: string }[] = [];
+  const minute = gameMinuteNow(state.startedAtMs, now);
+
+  // Resolve expired human pendings / any bot pending; chain shot → keeper
+  for (let guard = 0; guard < 24; guard++) {
+    if (!state.pending) break;
+    const seat = actorSeat(
+      state,
+      state.pending.side,
+      state.pending.position,
+    );
+    const expired = now >= state.pending.deadlineMs;
+    if (seat.kind === "human" && !expired) break;
+    const choice = botPick(state.pending, opts.matchId);
+    const res = applyChoice(
+      state,
+      choice,
+      hs,
+      as,
+      opts.matchId,
+      opts.home,
+      opts.away,
+    );
+    state = res.state;
+    hs = res.homeScore;
+    as = res.awayScore;
+    allNew.push(...res.newLog);
+  }
+
+  // Spawn due events while no pending; bots resolve immediately (incl. save chain)
+  while (!state.pending && state.scheduleIndex < state.schedule.length) {
+    const due = state.schedule[state.scheduleIndex]!;
+    if (minute < due) break;
+    state = {
+      ...spawnEvent(state, due, now, opts.matchId),
+      scheduleIndex: state.scheduleIndex + 1,
+    };
+    const last = state.log[state.log.length - 1];
+    if (last) allNew.push(last);
+
+    for (let guard = 0; guard < 24 && state.pending; guard++) {
+      const seat = actorSeat(
+        state,
+        state.pending.side,
+        state.pending.position,
+      );
+      if (seat.kind !== "bot") break;
+      const choice = botPick(state.pending, opts.matchId);
+      const res = applyChoice(
+        state,
+        choice,
+        hs,
+        as,
+        opts.matchId,
+        opts.home,
+        opts.away,
+      );
+      state = res.state;
+      hs = res.homeScore;
+      as = res.awayScore;
+      allNew.push(...res.newLog);
+    }
+  }
+
+  let finished = false;
+  if (minute >= MATCH_GAME_MINUTES && !state.pending) {
+    finished = true;
+    const body = `Full time: ${opts.home} ${hs}–${as} ${opts.away}.`;
+    if (!state.log.some((l) => l.body.startsWith("Full time:"))) {
+      state = {
+        ...state,
+        log: [...state.log, { minute: 90, body }],
+      };
+      allNew.push({ minute: 90, body });
+    }
+  }
+
+  return {
+    state,
+    homeScore: hs,
+    awayScore: as,
+    minute,
+    finished,
+    newLog: allNew,
+  };
+}
+
+export function submitChoice(opts: {
+  matchId: string;
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  state: TerminalState;
+  playerId: string;
+  choice: ChoiceKey;
+}): AdvanceResult | { error: string } {
+  const pending = opts.state.pending;
+  if (!pending) return { error: "No decision pending" };
+  const seat = actorSeat(opts.state, pending.side, pending.position);
+  if (seat.kind !== "human" || seat.playerId !== opts.playerId) {
+    return { error: "Not your decision" };
+  }
+  if (!pending.options.some((o) => o.key === opts.choice)) {
+    return { error: "Invalid choice" };
+  }
+  return applyChoice(
+    opts.state,
+    opts.choice,
+    opts.homeScore,
+    opts.awayScore,
+    opts.matchId,
+    opts.home,
+    opts.away,
+  );
+}
+
+export function toPublicTerminal(opts: {
+  state: TerminalState;
+  homeScore: number;
+  awayScore: number;
+  playerId?: string | null;
+  nowMs?: number;
+}): PublicTerminal {
+  const now = opts.nowMs ?? Date.now();
+  const minute = gameMinuteNow(opts.state.startedAtMs, now);
+  const pending = opts.state.pending;
+  let publicPending: PublicTerminal["pending"] = null;
+  if (pending) {
+    const seat = actorSeat(opts.state, pending.side, pending.position);
+    publicPending = {
+      id: pending.id,
+      minute: pending.minute,
+      kind: pending.kind,
+      side: pending.side,
+      position: pending.position,
+      actor: seat.username,
+      options: pending.options.map((o) => ({ key: o.key, label: o.label })),
+      secondsLeft: Math.max(0, Math.ceil((pending.deadlineMs - now) / 1000)),
+      youDecide: !!(
+        opts.playerId &&
+        seat.kind === "human" &&
+        seat.playerId === opts.playerId
+      ),
+    };
+  }
+  return {
+    minute,
+    clockLabel: clockLabel(minute),
+    homeScore: opts.homeScore,
+    awayScore: opts.awayScore,
+    possession: opts.state.possession,
+    pending: publicPending,
+    log: opts.state.log.slice(-40),
+    finished: minute >= 90 && !pending,
+  };
+}
+
+/** Offline balance check — expected goals / match. */
+export function simulateMatchScores(seed: string, n = 200) {
+  const scores: number[] = [];
+  const margins: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const matchId = `${seed}-${i}`;
+    let state = createTerminalState({
+      matchId,
+      home: "Home",
+      away: "Away",
+      nowMs: 1_000_000,
+    });
+    let hs = 0;
+    let as = 0;
+    // Jump to end in one advance by faking now
+    const end = advanceTerminal({
+      matchId,
+      home: "Home",
+      away: "Away",
+      homeScore: hs,
+      awayScore: as,
+      state,
+      nowMs: 1_000_000 + MATCH_GAME_MINUTES * REAL_MS_PER_GAME_MINUTE + 60_000,
+    });
+    // Need iterative advance because events need time for bot deadlines
+    state = createTerminalState({
+      matchId,
+      home: "Home",
+      away: "Away",
+      nowMs: 1_000_000,
+    });
+    hs = 0;
+    as = 0;
+    for (let m = 0; m <= 95; m++) {
+      const nowMs = 1_000_000 + m * REAL_MS_PER_GAME_MINUTE + 50;
+      const res = advanceTerminal({
+        matchId,
+        home: "Home",
+        away: "Away",
+        homeScore: hs,
+        awayScore: as,
+        state,
+        nowMs,
+      });
+      state = res.state;
+      hs = res.homeScore;
+      as = res.awayScore;
+      if (res.finished) break;
+      // If human-pending somehow, force deadline
+      if (state.pending) {
+        const res2 = advanceTerminal({
+          matchId,
+          home: "Home",
+          away: "Away",
+          homeScore: hs,
+          awayScore: as,
+          state,
+          nowMs: state.pending.deadlineMs + 1,
+        });
+        state = res2.state;
+        hs = res2.homeScore;
+        as = res2.awayScore;
+      }
+    }
+    scores.push(hs + as);
+    margins.push(Math.abs(hs - as));
+  }
+  const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const avgMargin = margins.reduce((a, b) => a + b, 0) / margins.length;
+  const max = Math.max(...scores);
+  return { avgGoals: avg, avgMargin, maxGoals: max, samples: n };
+}
