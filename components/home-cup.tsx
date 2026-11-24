@@ -30,7 +30,8 @@ export function HomeCup() {
     async function checkSession() {
       const res = await fetch("/api/player/me");
       if (stop) return;
-      if (res.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.player) {
         router.replace("/player");
         return;
       }
@@ -39,7 +40,8 @@ export function HomeCup() {
     checkSession();
     const t = setInterval(async () => {
       const res = await fetch("/api/player/me");
-      if (!stop && res.ok) router.replace("/player");
+      const data = await res.json().catch(() => null);
+      if (!stop && data?.player) router.replace("/player");
     }, 2500);
     return () => {
       stop = true;

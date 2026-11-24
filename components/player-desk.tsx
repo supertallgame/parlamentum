@@ -59,11 +59,11 @@ export function PlayerDesk() {
     async function pullMe() {
       const res = await fetch("/api/player/me");
       if (stop) return;
-      if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      if (!data?.player) {
         await kickOut();
         return;
       }
-      const data = await res.json();
       setPlayer(data.player);
       setRevision(data.revision || "");
     }
