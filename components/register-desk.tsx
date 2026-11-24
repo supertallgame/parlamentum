@@ -43,6 +43,7 @@ export function RegisterDesk() {
         <h1 className="font-[family-name:var(--font-fraunces)] text-4xl text-white">
           Register your country
         </h1>
+        <p className="text-sm text-emerald-300/90">Presidents only</p>
         <p className="text-sm text-white/65">
           Claim the nation you want to play for. After you submit, message{" "}
           <strong className="text-emerald-300">Supertallgamer</strong> on

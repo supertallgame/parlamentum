@@ -19,7 +19,7 @@ export async function sql<T = Record<string, unknown>>(
       ssl:
         databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1")
           ? undefined
-          : { rejectUnauthorized: false },
+          : true,
     });
     pgReady ??= ensurePostgres().catch((error: unknown) => {
       pgReady = undefined;

@@ -100,12 +100,18 @@ export function PlayerDesk() {
   useEffect(() => {
     let stop = false;
     async function pullMatches() {
-      const res = await fetch("/api/matches");
+      // Authenticated tick advances the clock; anonymous GET is read-only
+      const res = await fetch("/api/matches/tick", { method: "POST" });
+      if (res.status === 401) {
+        const fallback = await fetch("/api/matches");
+        const data = await fallback.json();
+        if (!stop && data.matches) setMatches(data.matches);
+        return;
+      }
       const data = await res.json();
       if (!stop && data.matches) setMatches(data.matches);
     }
     pullMatches();
-    // Terminal clock needs ~1s polls so deadlines / youDecide stay live
     const t = setInterval(pullMatches, 1000);
     return () => {
       stop = true;
@@ -127,7 +133,7 @@ export function PlayerDesk() {
         setMsg(data.error || "Choice failed");
         return;
       }
-      const refresh = await fetch("/api/matches");
+      const refresh = await fetch("/api/matches/tick", { method: "POST" });
       const next = await refresh.json();
       if (next.matches) setMatches(next.matches);
     } finally {

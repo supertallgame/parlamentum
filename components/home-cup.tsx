@@ -114,7 +114,7 @@ export function HomeCup() {
           asChild
           className="bg-emerald-500 text-black hover:bg-emerald-400"
         >
-          <Link href="/register">Register</Link>
+          <Link href="/register">Register your country (presidents only)</Link>
         </Button>
       </header>
 
@@ -215,7 +215,7 @@ export function HomeCup() {
               href="/register"
               className="text-emerald-300 underline-offset-4 hover:underline"
             >
-              Register your country
+              Register your country (presidents only)
             </Link>{" "}
             and message Supertallgamer on Parlamentum (Goiás, Brazil).
           </p>

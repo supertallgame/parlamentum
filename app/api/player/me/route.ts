@@ -10,6 +10,6 @@ export async function GET() {
   }
   return json({
     player: publicPlayer(player),
-    revision: `${player.id}:${player.username}:${player.country}:${player.color}:${player.invite_code}`,
+    revision: `${player.id}:${player.username}:${player.country}:${player.color}`,
   });
 }

@@ -1,101 +1,13 @@
 import { json } from "@/lib/api";
 import { getPlayerSession } from "@/lib/auth";
-import { sql } from "@/lib/db";
-import { persistAdvance } from "@/lib/match-runtime";
-import {
-  toPublicTerminal,
-  type TerminalState,
-} from "@/lib/terminal-match";
+import { listMatches } from "@/lib/match-public";
 
+/** Public read of the board — never advances / writes match state. */
 export async function GET() {
   const player = await getPlayerSession();
-
-  const matches = await sql<{
-    id: string;
-    home_country: string;
-    away_country: string;
-    status: string;
-    home_score: number;
-    away_score: number;
-    minute: number;
-    terminal_state: TerminalState | null;
-  }>(
-    `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
-     from matches
-     where status in ('live', 'scheduled', 'finished')
-     order by
-       case status when 'live' then 0 when 'scheduled' then 1 else 2 end,
-       created_at desc
-     limit 20`,
-  );
-
-  const out: {
-    id: string;
-    home: string;
-    away: string;
-    status: string;
-    homeScore: number;
-    awayScore: number;
-    minute: number;
-    events: { minute: number; body: string }[];
-    terminal: ReturnType<typeof toPublicTerminal> | null;
-  }[] = [];
-
-  for (const m of matches) {
-    let status = m.status;
-    let homeScore = m.home_score;
-    let awayScore = m.away_score;
-    let minute = m.minute;
-    let state = m.terminal_state;
-
-    if (status === "live" && state) {
-      const res = await persistAdvance(
-        m.id,
-        m.home_country,
-        m.away_country,
-        homeScore,
-        awayScore,
-        state,
-        true,
-      );
-      state = res.state;
-      homeScore = res.homeScore;
-      awayScore = res.awayScore;
-      minute = res.minute;
-      if (res.finished) status = "finished";
-    }
-
-    const events =
-      state?.log?.map((l) => ({ minute: l.minute, body: l.body })) ??
-      (
-        await sql<{ minute: number; body: string }>(
-          `select minute, body from match_events where match_id = $1 order by created_at asc`,
-          [m.id],
-        )
-      );
-
-    const terminal =
-      state && (status === "live" || status === "finished")
-        ? toPublicTerminal({
-            state,
-            homeScore,
-            awayScore,
-            playerId: player?.id ?? null,
-          })
-        : null;
-
-    out.push({
-      id: m.id,
-      home: m.home_country,
-      away: m.away_country,
-      status,
-      homeScore,
-      awayScore,
-      minute,
-      events,
-      terminal,
-    });
-  }
-
-  return json({ matches: out });
+  const matches = await listMatches({
+    playerId: player?.id ?? null,
+    advance: false,
+  });
+  return json({ matches });
 }
