@@ -488,37 +488,46 @@ export function AdminDesk() {
                     Requested: {r.country || "—"}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <SelectField
-                    className="h-8 w-44 text-sm"
-                    value={acceptCountryFor(r)}
-                    onChange={(e) =>
-                      setAcceptCountries((c) => ({
-                        ...c,
-                        [r.id]: e.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Assign country…</option>
-                    {assignCountryOptions(r.country).map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <Input
-                    value={acceptCodes[r.id] || ""}
-                    onChange={(e) =>
-                      setAcceptCodes((c) => ({ ...c, [r.id]: e.target.value }))
-                    }
-                    placeholder="President code"
-                    className="h-8 w-40 bg-black/20 text-sm"
-                    maxLength={32}
-                    autoComplete="off"
-                  />
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                  <label className="flex flex-col gap-1 text-xs text-white/55">
+                    Assign to country
+                    <SelectField
+                      className="h-9 w-full text-sm"
+                      value={acceptCountryFor(r)}
+                      onChange={(e) =>
+                        setAcceptCountries((c) => ({
+                          ...c,
+                          [r.id]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">Choose country…</option>
+                      {assignCountryOptions(r.country).map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </SelectField>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs text-white/55">
+                    President code
+                    <Input
+                      value={acceptCodes[r.id] || ""}
+                      onChange={(e) =>
+                        setAcceptCodes((c) => ({
+                          ...c,
+                          [r.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. 9714"
+                      className="h-9 bg-black/20 text-sm"
+                      maxLength={32}
+                      autoComplete="off"
+                    />
+                  </label>
                   <Button
                     size="sm"
-                    className="bg-emerald-500 text-black hover:bg-emerald-400"
+                    className="h-9 bg-emerald-500 text-black hover:bg-emerald-400"
                     onClick={() =>
                       void decideRegistration(r.id, "accept", r.country)
                     }
@@ -528,7 +537,7 @@ export function AdminDesk() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-white/20 bg-transparent text-white"
+                    className="h-9 border-white/20 bg-transparent text-white"
                     onClick={() => void decideRegistration(r.id, "reject")}
                   >
                     Reject
