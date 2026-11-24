@@ -5,6 +5,7 @@ import { NATION_COLORS } from "@/lib/colors";
 import { CUP_COUNTRIES } from "@/lib/countries";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 type PlayerAccount = {
   id: string;
   username: string;
@@ -322,6 +323,17 @@ export function AdminDesk() {
     return r.country || "";
   }
 
+  function assignCountryOptions(requested: string | null): string[] {
+    const taken = new Set(
+      (dash?.presidents || []).map((p) => p.country.toLowerCase()),
+    );
+    const set = new Set<string>(countrySuggestions());
+    if (requested) set.add(requested);
+    return [...set]
+      .filter((c) => !taken.has(c.toLowerCase()))
+      .sort((a, b) => a.localeCompare(b));
+  }
+
   async function decideRegistration(
     applicationId: string,
     action: "accept" | "reject",
@@ -477,13 +489,23 @@ export function AdminDesk() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <CountryInput
-                    className="h-8 max-w-[14rem] bg-black/20 text-sm"
+                  <SelectField
+                    className="h-8 w-44 text-sm"
                     value={acceptCountryFor(r)}
-                    onChange={(value) =>
-                      setAcceptCountries((c) => ({ ...c, [r.id]: value }))
+                    onChange={(e) =>
+                      setAcceptCountries((c) => ({
+                        ...c,
+                        [r.id]: e.target.value,
+                      }))
                     }
-                  />
+                  >
+                    <option value="">Assign country…</option>
+                    {assignCountryOptions(r.country).map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </SelectField>
                   <Input
                     value={acceptCodes[r.id] || ""}
                     onChange={(e) =>
