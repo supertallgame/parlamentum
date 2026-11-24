@@ -65,6 +65,9 @@ export function AdminDesk() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [acceptCodes, setAcceptCodes] = useState<Record<string, string>>({});
+  const [acceptCountries, setAcceptCountries] = useState<Record<string, string>>(
+    {},
+  );
   const [presEdits, setPresEdits] = useState<
     Record<string, { username: string; country: string }>
   >({});
@@ -311,19 +314,36 @@ export function AdminDesk() {
     await load();
   }
 
+  function acceptCountryFor(r: {
+    id: string;
+    country: string | null;
+  }): string {
+    if (acceptCountries[r.id] !== undefined) return acceptCountries[r.id];
+    return r.country || "";
+  }
+
   async function decideRegistration(
     applicationId: string,
     action: "accept" | "reject",
+    requestedCountry?: string | null,
   ) {
     const presidentCode = acceptCodes[applicationId]?.trim() || "";
+    const country =
+      acceptCountries[applicationId]?.trim() ||
+      requestedCountry?.trim() ||
+      "";
     if (action === "accept" && presidentCode.length < 4) {
       setMsg("Enter a president code (4+ characters) before Accept");
+      return;
+    }
+    if (action === "accept" && country.length < 2) {
+      setMsg("Assign a country before Accept");
       return;
     }
     const res = await fetch("/api/admin/applications", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId, action, presidentCode }),
+      body: JSON.stringify({ applicationId, action, presidentCode, country }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -332,9 +352,14 @@ export function AdminDesk() {
     }
     if (action === "accept" && data.presidentCode) {
       setMsg(
-        `Accepted ${data.username} (${data.country}) — president code: ${data.presidentCode}`,
+        `Accepted ${data.username} → ${data.country} — president code: ${data.presidentCode}`,
       );
       setAcceptCodes((c) => {
+        const next = { ...c };
+        delete next[applicationId];
+        return next;
+      });
+      setAcceptCountries((c) => {
         const next = { ...c };
         delete next[applicationId];
         return next;
@@ -430,8 +455,9 @@ export function AdminDesk() {
           Country registrations
         </h2>
         <p className="text-sm text-white/55">
-          From /register — set a president code, then Accept. Codes stay visible
-          below for every admin. Presidents sign in at /president.
+          From /register — assign the official country, set a president code,
+          then Accept. Use that same country name on player accounts so they
+          appear on the president&apos;s place list.
         </p>
         {(dash?.registrations?.length ?? 0) === 0 ? (
           <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
@@ -442,15 +468,22 @@ export function AdminDesk() {
             {dash!.registrations!.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-col gap-2 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-3"
               >
                 <div>
                   <p className="text-sm text-white">{r.username}</p>
-                  <p className="text-xs text-emerald-300/80">
-                    {r.country || "No country"}
+                  <p className="text-xs text-white/45">
+                    Requested: {r.country || "—"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <CountryInput
+                    className="h-8 max-w-[14rem] bg-black/20 text-sm"
+                    value={acceptCountryFor(r)}
+                    onChange={(value) =>
+                      setAcceptCountries((c) => ({ ...c, [r.id]: value }))
+                    }
+                  />
                   <Input
                     value={acceptCodes[r.id] || ""}
                     onChange={(e) =>
@@ -464,7 +497,9 @@ export function AdminDesk() {
                   <Button
                     size="sm"
                     className="bg-emerald-500 text-black hover:bg-emerald-400"
-                    onClick={() => void decideRegistration(r.id, "accept")}
+                    onClick={() =>
+                      void decideRegistration(r.id, "accept", r.country)
+                    }
                   >
                     Accept
                   </Button>

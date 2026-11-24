@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
+import { countryHasLiveMatch } from "@/lib/roster";
 
 export async function POST(req: Request) {
   try {
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
     applicationId?: string;
     action?: "accept" | "reject";
     presidentCode?: string;
+    country?: string;
   } | null;
 
   const applicationId = body?.applicationId;
@@ -47,11 +49,18 @@ export async function POST(req: Request) {
     return json({ ok: true, status: "rejected" });
   }
 
-  if (!app.country) return err("Registration has no country");
+  const country = (body?.country || "").trim();
+  if (country.length < 2 || country.length > 48) {
+    return err("Assign a country (2–48 characters) when accepting");
+  }
 
   const code = (body?.presidentCode || "").trim();
   if (code.length < 4 || code.length > 32) {
     return err("Provide a president code (4–32 characters) when accepting");
+  }
+
+  if (await countryHasLiveMatch(country)) {
+    return err(`Cannot assign to ${country} while that country has a live match`, 409);
   }
 
   const codeTaken = await sql<{ id: string }>(
@@ -62,21 +71,21 @@ export async function POST(req: Request) {
 
   const countryTaken = await sql<{ id: string }>(
     `select id from presidents where lower(country) = lower($1)`,
-    [app.country],
+    [country],
   );
   if (countryTaken[0]) {
     return err("That country already has a president");
   }
 
   await sql(
-    `update applications set status = 'accepted', invite_code = $1, decided_at = now() where id = $2`,
-    [code, applicationId],
+    `update applications set status = 'accepted', country = $1, invite_code = $2, decided_at = now() where id = $3`,
+    [country, code, applicationId],
   );
 
   await sql(
     `insert into presidents (id, username, country, access_code)
      values ($1, $2, $3, $4)`,
-    [id("prs"), app.username, app.country, code],
+    [id("prs"), app.username, country, code],
   );
 
   return json({
@@ -84,6 +93,7 @@ export async function POST(req: Request) {
     status: "accepted",
     presidentCode: code,
     username: app.username,
-    country: app.country,
+    country,
+    requestedCountry: app.country,
   });
 }
