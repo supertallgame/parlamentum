@@ -303,20 +303,24 @@ export function AdminDesk() {
         </p>
       )}
 
-      {(dash?.registrations?.length ?? 0) > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-            Country registrations
-          </h2>
-          <p className="text-sm text-white/55">
-            From /register — accept to create a player code (they should also
-            message you on Parlamentum).
+      <section className="space-y-3">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Country registrations
+        </h2>
+        <p className="text-sm text-white/55">
+          From /register — Accept creates a player account + code for that
+          country (they should also message you on Parlamentum).
+        </p>
+        {(dash?.registrations?.length ?? 0) === 0 ? (
+          <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
+            No pending country registrations.
           </p>
+        ) : (
           <ul className="space-y-2">
             {dash!.registrations!.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-2"
               >
                 <div>
                   <p className="text-sm text-white">{r.username}</p>
@@ -344,8 +348,8 @@ export function AdminDesk() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="space-y-4">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
