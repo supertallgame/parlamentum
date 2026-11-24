@@ -82,6 +82,7 @@ export function AdminDesk() {
   const [presEdits, setPresEdits] = useState<
     Record<string, { username: string; country: string }>
   >({});
+  const [statsCountry, setStatsCountry] = useState("");
   const [statsPlayerId, setStatsPlayerId] = useState("");
   const [statsDraft, setStatsDraft] = useState<PlayerStats>(DEFAULT_STATS);
 
@@ -189,9 +190,32 @@ export function AdminDesk() {
     await load();
   }
 
-  function selectStatsPlayer(playerId: string) {
-    setStatsPlayerId(playerId);
+  function statsCountries(): string[] {
+    const set = new Set<string>();
+    for (const p of dash?.players || []) {
+      if (p.country) set.add(p.country);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+
+  function statsPlayersForCountry(country: string): PlayerAccount[] {
+    if (!country) return [];
+    return (dash?.players || [])
+      .filter((p) => (p.country || "") === country)
+      .sort((a, b) => a.username.localeCompare(b.username));
+  }
+
+  function selectStatsCountry(country: string) {
+    setStatsCountry(country);
+    setStatsPlayerId("");
+    setStatsDraft(DEFAULT_STATS);
+  }
+
+  function selectStatsPlayer(playerId: string, countryHint?: string | null) {
     const p = (dash?.players || []).find((x) => x.id === playerId);
+    if (p?.country) setStatsCountry(p.country);
+    else if (countryHint) setStatsCountry(countryHint);
+    setStatsPlayerId(playerId);
     setStatsDraft(normalizeStats(p?.stats || DEFAULT_STATS));
   }
 
@@ -708,20 +732,41 @@ export function AdminDesk() {
           XI pulls the % down (floor ~15%). Everyone starts at 70.
         </p>
         <div className="space-y-4 rounded-xl border border-white/10 bg-black/30 p-4">
-          <SelectField
-            className="h-10 w-full max-w-md"
-            value={statsPlayerId}
-            onChange={(e) => selectStatsPlayer(e.target.value)}
-          >
-            <option value="">Select a player…</option>
-            {(dash?.players || []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.username}
-                {p.country ? ` · ${p.country}` : ""} · OVR{" "}
-                {p.stats?.overall ?? 70}
-              </option>
-            ))}
-          </SelectField>
+          <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
+            <label className="flex flex-col gap-1 text-xs text-white/55">
+              Country
+              <SelectField
+                className="h-10 w-full"
+                value={statsCountry}
+                onChange={(e) => selectStatsCountry(e.target.value)}
+              >
+                <option value="">Select a country…</option>
+                {statsCountries().map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </SelectField>
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-white/55">
+              Player
+              <SelectField
+                className="h-10 w-full"
+                value={statsPlayerId}
+                disabled={!statsCountry}
+                onChange={(e) => selectStatsPlayer(e.target.value)}
+              >
+                <option value="">
+                  {statsCountry ? "Select a player…" : "Choose a country first"}
+                </option>
+                {statsPlayersForCountry(statsCountry).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.username} · OVR {p.stats?.overall ?? 70}
+                  </option>
+                ))}
+              </SelectField>
+            </label>
+          </div>
           {statsPlayerId ? (
             <>
               <PlayerStatsView stats={statsDraft} />
@@ -752,8 +797,9 @@ export function AdminDesk() {
             </>
           ) : (
             <p className="text-sm text-white/45">
-              Pick a player to configure Pace, Shooting, Passing, Dribbling,
-              Defending, and Physical.
+              {statsCountry
+                ? "Pick a player to configure Pace, Shooting, Passing, Dribbling, Defending, and Physical."
+                : "Select a country first, then a player from that nation."}
             </p>
           )}
         </div>
