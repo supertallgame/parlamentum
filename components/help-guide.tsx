@@ -77,14 +77,6 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
       `Unpaid requests auto-decline after ${BONUS_PAYMENT_HOURS} hours. Chat with admins while pending; chat closes on accept/decline.`,
     ],
   },
-  {
-    id: "admin",
-    title: "Admin",
-    body: [
-      "/admin is not linked from the public menu. Admins use username + door code.",
-      "Accept country registrations (assign country + president code), manage presidents/players/matches, edit stats, and handle bonus payments.",
-    ],
-  },
 ];
 
 export function HelpGuide() {
