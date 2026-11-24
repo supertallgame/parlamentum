@@ -16,9 +16,23 @@ export async function GET() {
     country: string | null;
     color: string;
     created_at: string;
+    stat_pace: number;
+    stat_shooting: number;
+    stat_passing: number;
+    stat_dribbling: number;
+    stat_defending: number;
+    stat_physical: number;
+    overall: number;
   }>(
     `select id, username, invite_code, country, color,
-            created_at::text as created_at
+            created_at::text as created_at,
+            coalesce(stat_pace, 70) as stat_pace,
+            coalesce(stat_shooting, 70) as stat_shooting,
+            coalesce(stat_passing, 70) as stat_passing,
+            coalesce(stat_dribbling, 70) as stat_dribbling,
+            coalesce(stat_defending, 70) as stat_defending,
+            coalesce(stat_physical, 70) as stat_physical,
+            coalesce(overall, 70) as overall
      from players order by country nulls last, username`,
   );
 
@@ -77,7 +91,23 @@ export async function GET() {
   }
 
   return json({
-    players,
+    players: players.map((p) => ({
+      id: p.id,
+      username: p.username,
+      invite_code: p.invite_code,
+      country: p.country,
+      color: p.color,
+      created_at: p.created_at,
+      stats: {
+        pace: p.stat_pace,
+        shooting: p.stat_shooting,
+        passing: p.stat_passing,
+        dribbling: p.stat_dribbling,
+        defending: p.stat_defending,
+        physical: p.stat_physical,
+        overall: p.overall,
+      },
+    })),
     admins,
     matches,
     byCountry,

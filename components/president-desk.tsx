@@ -10,6 +10,8 @@ import {
   type TerminalPublic,
 } from "@/components/match-terminal";
 import { FIELD_POSITIONS } from "@/lib/positions";
+import { DEFAULT_STATS, type PlayerStats } from "@/lib/stats";
+import { PlayerStatsView } from "@/components/player-stats-view";
 
 type President = { id: string; username: string; country: string };
 type Member = {
@@ -17,6 +19,7 @@ type Member = {
   display_name: string;
   slot_kind: "position" | "unassigned";
   position: string | null;
+  stats?: PlayerStats;
 };
 type MatchView = {
   id: string;
@@ -283,6 +286,10 @@ export function PresidentDesk() {
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-400/25 bg-black/30 px-3 py-2"
               >
                 <span className="flex-1 text-sm text-white">{m.display_name}</span>
+                <PlayerStatsView
+                  compact
+                  stats={m.stats || DEFAULT_STATS}
+                />
                 <SelectField
                   className="h-8 w-auto text-xs"
                   disabled={busy || matchLocked}
@@ -332,6 +339,12 @@ export function PresidentDesk() {
                 <span className="flex-1 text-sm text-white">
                   {holder?.display_name || "— empty —"}
                 </span>
+                {holder && (
+                  <PlayerStatsView
+                    compact
+                    stats={holder.stats || DEFAULT_STATS}
+                  />
+                )}
                 {holder && (
                   <>
                     <SelectField

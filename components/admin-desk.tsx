@@ -3,15 +3,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { NATION_COLORS } from "@/lib/colors";
 import { CUP_COUNTRIES } from "@/lib/countries";
+import {
+  DEFAULT_STATS,
+  normalizeStats,
+  STAT_KEYS,
+  STAT_LABELS,
+  type PlayerStats,
+  type StatKey,
+} from "@/lib/stats";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
+import { PlayerStatsView } from "@/components/player-stats-view";
 type PlayerAccount = {
   id: string;
   username: string;
   invite_code: string;
   country: string | null;
   color: string;
+  stats?: PlayerStats;
 };
 
 type Dash = {
@@ -72,6 +82,8 @@ export function AdminDesk() {
   const [presEdits, setPresEdits] = useState<
     Record<string, { username: string; country: string }>
   >({});
+  const [statsPlayerId, setStatsPlayerId] = useState("");
+  const [statsDraft, setStatsDraft] = useState<PlayerStats>(DEFAULT_STATS);
 
   const load = useCallback(async () => {
     const meRes = await fetch("/api/admin/me");
@@ -97,6 +109,18 @@ export function AdminDesk() {
     }, 3000);
     return () => clearInterval(t);
   }, [authed, load]);
+
+  useEffect(() => {
+    if (!statsPlayerId || !dash?.players) return;
+    const p = dash.players.find((x) => x.id === statsPlayerId);
+    if (!p) {
+      setStatsPlayerId("");
+      setStatsDraft(DEFAULT_STATS);
+      return;
+    }
+    // Keep draft if admin is mid-edit with dirty values? Prefer server when poll matches overall.
+    // Only refresh when overall/stat keys match last saved identity — skip to avoid clobbering typing.
+  }, [dash, statsPlayerId]);
 
   async function login() {
     setMsg("");
@@ -169,7 +193,59 @@ export function AdminDesk() {
       return;
     }
     if (editingId === playerId) resetForm();
+    if (statsPlayerId === playerId) {
+      setStatsPlayerId("");
+      setStatsDraft(DEFAULT_STATS);
+    }
     setMsg("Account deleted — that player is signed out live");
+    await load();
+  }
+
+  function selectStatsPlayer(playerId: string) {
+    setStatsPlayerId(playerId);
+    const p = (dash?.players || []).find((x) => x.id === playerId);
+    setStatsDraft(normalizeStats(p?.stats || DEFAULT_STATS));
+  }
+
+  function setStatField(key: StatKey, value: string) {
+    const n = Number(value);
+    setStatsDraft((s) =>
+      normalizeStats({
+        ...s,
+        [key]: Number.isFinite(n) ? n : s[key],
+      }),
+    );
+  }
+
+  async function savePlayerStats() {
+    if (!statsPlayerId) {
+      setMsg("Select a player to edit stats");
+      return;
+    }
+    const res = await fetch("/api/admin/players", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: statsPlayerId,
+        stats: {
+          pace: statsDraft.pace,
+          shooting: statsDraft.shooting,
+          passing: statsDraft.passing,
+          dribbling: statsDraft.dribbling,
+          defending: statsDraft.defending,
+          physical: statsDraft.physical,
+        },
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMsg(data.error || "Could not save stats");
+      return;
+    }
+    setStatsDraft(normalizeStats(data.player.stats));
+    setMsg(
+      `Saved stats for ${data.player.username} — OVR ${data.player.stats.overall}`,
+    );
     await load();
   }
 
@@ -636,6 +712,67 @@ export function AdminDesk() {
 
       <section className="space-y-4">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Player stats
+        </h2>
+        <p className="text-sm text-white/55">
+          Only admins can change attributes. Higher stats raise pass / dribble /
+          recycle success % in the terminal — never 100%, and a stronger enemy
+          XI pulls the % down (floor ~15%). Everyone starts at 70.
+        </p>
+        <div className="space-y-4 rounded-xl border border-white/10 bg-black/30 p-4">
+          <SelectField
+            className="h-10 w-full max-w-md"
+            value={statsPlayerId}
+            onChange={(e) => selectStatsPlayer(e.target.value)}
+          >
+            <option value="">Select a player…</option>
+            {(dash?.players || []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.username}
+                {p.country ? ` · ${p.country}` : ""} · OVR{" "}
+                {p.stats?.overall ?? 70}
+              </option>
+            ))}
+          </SelectField>
+          {statsPlayerId ? (
+            <>
+              <PlayerStatsView stats={statsDraft} />
+              <div className="grid gap-3 sm:grid-cols-3">
+                {STAT_KEYS.map((key) => (
+                  <label
+                    key={key}
+                    className="flex flex-col gap-1 text-xs text-white/55"
+                  >
+                    {STAT_LABELS[key]}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={99}
+                      value={statsDraft[key]}
+                      onChange={(e) => setStatField(key, e.target.value)}
+                      className="bg-black/20 font-mono"
+                    />
+                  </label>
+                ))}
+              </div>
+              <Button
+                className="bg-emerald-500 text-black hover:bg-emerald-400"
+                onClick={() => void savePlayerStats()}
+              >
+                Save stats (OVR {statsDraft.overall})
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-white/45">
+              Pick a player to configure Pace, Shooting, Passing, Dribbling,
+              Defending, and Physical.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
           Player accounts
         </h2>
         <p className="text-sm text-white/55">
@@ -713,9 +850,20 @@ export function AdminDesk() {
                   {p.country || "—"}
                 </span>
                 <span className="font-medium">{p.username}</span>
-                <span className="font-mono text-emerald-300">code {p.invite_code}</span>
+                <span className="font-mono text-emerald-300">
+                  OVR {p.stats?.overall ?? 70}
+                </span>
+                <span className="font-mono text-white/45">code {p.invite_code}</span>
               </div>
               <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/20 bg-transparent text-white"
+                  onClick={() => selectStatsPlayer(p.id)}
+                >
+                  Stats
+                </Button>
                 <Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white" onClick={() => startEdit(p)}>
                   Edit
                 </Button>

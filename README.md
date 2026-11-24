@@ -8,9 +8,10 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 - Each player has a **fixed field spot** (GK, backs, mids, wings, ST). Empty seats are bots.
 - The **match terminal** shows the clock, score, possession, and a live feed. Everyone sees who picked A/B/C/D.
 - Events fire every ~7–11'; a tagged position chooses:
-  - **Build-up** — A short pass (~78%), B long ball (~52%), C dribble (~60%), D safe recycle (~92%).
-  - **Shot** — A/B/C = left / middle / right; D = lay it off.
+  - **Build-up** — A short pass / B long ball / C dribble / D safe recycle (base rates tuned by player stats vs enemy XI overall; success clamped ~15–92%).
+  - **Shot** — A/B/C = left / middle / right; D = lay it off (also rolls under pressure).
   - **Keeper** — A/B/C dive L/M/R. If the dive **≠** the shot lane, it’s a goal.
+- **Player stats** (Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall): default **70**. Only admins edit; presidents and players can view.
 - Balance target: football scores (~0–3 a side), not basketball. Offline sim averages ~1.8 goals/match.
 
 ## What it does
@@ -19,7 +20,7 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 - **Register (`/register`)**: claim a country (presidents only), then message **Supertallgamer** on Parlamentum (Goiás, Brazil).
 - **President desk (`/president`)**: sign in with a president code (stays signed in). Place nation players on field spots (list hides once everyone is placed); change spots before/after matches only — locked while your country is live.
 - **Player desk (`/player`)**: nation tag + color, cup chat, **match terminal** (choices when it’s your spot).
-- **Admin (`/admin`)**: username + `ADMIN_DOOR_CODE`. Accept registrations by assigning the official country + president code; rename / reassign / delete presidents (blocked while that country has a live match); manage players/matches.
+- **Admin (`/admin`)**: username + `ADMIN_DOOR_CODE`. Accept registrations by assigning the official country + president code; rename / reassign / delete presidents (blocked while that country has a live match); select a player to edit stats / overall; manage players/matches.
 
 ## Run locally
 

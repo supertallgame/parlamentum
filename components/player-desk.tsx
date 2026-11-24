@@ -8,12 +8,15 @@ import {
   MatchTerminal,
   type TerminalPublic,
 } from "@/components/match-terminal";
+import { PlayerStatsView } from "@/components/player-stats-view";
+import { DEFAULT_STATS, type PlayerStats } from "@/lib/stats";
 
 type Player = {
   id: string;
   username: string;
   country: string | null;
   color: string;
+  stats?: PlayerStats;
 };
 
 type ChatMessage = {
@@ -218,6 +221,17 @@ export function PlayerDesk() {
           Sign out
         </Button>
       </header>
+
+      <section className="space-y-3">
+        <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
+          Your stats
+        </h2>
+        <p className="text-sm text-white/55">
+          Admins set these. Higher attributes improve your terminal success % —
+          a stronger opposing XI can still pull it down.
+        </p>
+        <PlayerStatsView stats={player.stats || DEFAULT_STATS} />
+      </section>
 
       <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-4">

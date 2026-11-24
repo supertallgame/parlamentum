@@ -1,9 +1,11 @@
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
 import { FIELD_POSITIONS, type FieldPosition } from "@/lib/positions";
+import { statsFromDbRow, type PlayerStats } from "@/lib/stats";
 import {
   advanceTerminal,
   createTerminalState,
+  type StatsLookup,
   type TerminalState,
 } from "@/lib/terminal-match";
 
@@ -87,17 +89,64 @@ async function rosterMap(
   return out;
 }
 
+async function statsLookupForCountries(
+  countries: string[],
+): Promise<StatsLookup> {
+  const rows = await sql<{
+    id: string;
+    username: string;
+    stat_pace: number;
+    stat_shooting: number;
+    stat_passing: number;
+    stat_dribbling: number;
+    stat_defending: number;
+    stat_physical: number;
+    overall: number;
+  }>(
+    `select id, username, stat_pace, stat_shooting, stat_passing,
+            stat_dribbling, stat_defending, stat_physical, overall
+     from players where country = $1 or country = $2`,
+    [countries[0] ?? "", countries[1] ?? countries[0] ?? ""],
+  );
+  const byPlayerId: Record<string, PlayerStats> = {};
+  const byUsername: Record<string, PlayerStats> = {};
+  for (const row of rows) {
+    const stats = statsFromDbRow(row);
+    byPlayerId[row.id] = stats;
+    byUsername[row.username.toLowerCase()] = stats;
+  }
+  return { byPlayerId, byUsername };
+}
+
 export async function kickoffTerminal(
   matchId: string,
   home: string,
   away: string,
-  humans: { playerId: string; username: string; country: string; side: "home" | "away" }[],
+  humans: {
+    playerId: string;
+    username: string;
+    country: string;
+    side: "home" | "away";
+    stats?: PlayerStats;
+  }[],
 ) {
   const roster = {
     home: await rosterMap(home),
     away: await rosterMap(away),
   };
-  const state = createTerminalState({ matchId, home, away, humans, roster });
+  const statsLookup = await statsLookupForCountries([home, away]);
+  const withStats = humans.map((h) => ({
+    ...h,
+    stats: h.stats ?? statsLookup.byPlayerId[h.playerId],
+  }));
+  const state = createTerminalState({
+    matchId,
+    home,
+    away,
+    humans: withStats,
+    roster,
+    statsLookup,
+  });
   await sql(
     `update matches set status = 'live', started_at = now(), ended_at = null,
      home_score = 0, away_score = 0, minute = 0, terminal_state = $2::jsonb

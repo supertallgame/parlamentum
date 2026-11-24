@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
 import { FIELD_POSITIONS, type FieldPosition } from "@/lib/positions";
+import { DEFAULT_STATS, type PlayerStats } from "@/lib/stats";
 
 export type TeamMember = {
   id: string;
@@ -8,6 +9,7 @@ export type TeamMember = {
   display_name: string;
   slot_kind: "position" | "unassigned";
   position: string | null;
+  stats: PlayerStats;
 };
 
 export async function countryHasLiveMatch(country: string): Promise<boolean> {
@@ -50,15 +52,49 @@ export async function syncCountryPlayers(country: string): Promise<void> {
 
 export async function listRoster(country: string): Promise<TeamMember[]> {
   await syncCountryPlayers(country);
-  return sql<TeamMember>(
-    `select id, country, display_name, slot_kind, position
-     from team_members where country = $1
+  const rows = await sql<{
+    id: string;
+    country: string;
+    display_name: string;
+    slot_kind: "position" | "unassigned";
+    position: string | null;
+    stat_pace: number | null;
+    stat_shooting: number | null;
+    stat_passing: number | null;
+    stat_dribbling: number | null;
+    stat_defending: number | null;
+    stat_physical: number | null;
+    overall: number | null;
+  }>(
+    `select tm.id, tm.country, tm.display_name, tm.slot_kind, tm.position,
+            p.stat_pace, p.stat_shooting, p.stat_passing,
+            p.stat_dribbling, p.stat_defending, p.stat_physical, p.overall
+     from team_members tm
+     left join players p
+       on p.country = tm.country and lower(p.username) = lower(tm.display_name)
+     where tm.country = $1
      order by
-       case when slot_kind = 'position' then 0 else 1 end,
-       position nulls last,
-       display_name`,
+       case when tm.slot_kind = 'position' then 0 else 1 end,
+       tm.position nulls last,
+       tm.display_name`,
     [country],
   );
+  return rows.map((r) => ({
+    id: r.id,
+    country: r.country,
+    display_name: r.display_name,
+    slot_kind: r.slot_kind,
+    position: r.position,
+    stats: {
+      pace: r.stat_pace ?? DEFAULT_STATS.pace,
+      shooting: r.stat_shooting ?? DEFAULT_STATS.shooting,
+      passing: r.stat_passing ?? DEFAULT_STATS.passing,
+      dribbling: r.stat_dribbling ?? DEFAULT_STATS.dribbling,
+      defending: r.stat_defending ?? DEFAULT_STATS.defending,
+      physical: r.stat_physical ?? DEFAULT_STATS.physical,
+      overall: r.overall ?? DEFAULT_STATS.overall,
+    },
+  }));
 }
 
 /**
@@ -77,9 +113,8 @@ export async function assignPosition(
     );
   }
 
-  const members = await sql<TeamMember>(
-    `select id, country, display_name, slot_kind, position
-     from team_members where id = $1 and country = $2`,
+  const members = await sql<{ id: string }>(
+    `select id from team_members where id = $1 and country = $2`,
     [memberId, country],
   );
   const member = members[0];

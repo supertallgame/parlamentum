@@ -9,8 +9,9 @@ export async function GET() {
     await clearCookie(PLAYER_COOKIE);
     return json({ player: null, revision: "" });
   }
+  const pub = publicPlayer(player);
   return json({
-    player: publicPlayer(player),
-    revision: `${player.id}:${player.username}:${player.country}:${player.color}`,
+    player: pub,
+    revision: `${player.id}:${player.username}:${player.country}:${player.color}:${player.overall}:${player.stat_pace}:${player.stat_shooting}:${player.stat_passing}:${player.stat_dribbling}:${player.stat_defending}:${player.stat_physical}`,
   });
 }

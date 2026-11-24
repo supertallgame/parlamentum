@@ -25,7 +25,24 @@ export type PlayerRow = {
   session_token: string | null;
   created_at: string;
   joined_team_at: string | null;
+  stat_pace: number;
+  stat_shooting: number;
+  stat_passing: number;
+  stat_dribbling: number;
+  stat_defending: number;
+  stat_physical: number;
+  overall: number;
 };
+
+const PLAYER_SELECT = `id, username, invite_code, country, color, session_token,
+  created_at::text as created_at, joined_team_at::text as joined_team_at,
+  coalesce(stat_pace, 70) as stat_pace,
+  coalesce(stat_shooting, 70) as stat_shooting,
+  coalesce(stat_passing, 70) as stat_passing,
+  coalesce(stat_dribbling, 70) as stat_dribbling,
+  coalesce(stat_defending, 70) as stat_defending,
+  coalesce(stat_physical, 70) as stat_physical,
+  coalesce(overall, 70) as overall`;
 
 export type PresidentRow = {
   id: string;
@@ -55,10 +72,7 @@ export async function getPlayerSession(): Promise<PlayerRow | null> {
   const token = jar.get(PLAYER_COOKIE)?.value;
   if (!token) return null;
   const rows = await sql<PlayerRow>(
-    `select id, username, invite_code, country, color,
-            session_token,
-            created_at::text as created_at, joined_team_at::text as joined_team_at
-     from players where session_token = $1`,
+    `select ${PLAYER_SELECT} from players where session_token = $1`,
     [token],
   );
   return rows[0] ?? null;
@@ -121,9 +135,7 @@ export async function loginPlayerByCode(code: string): Promise<PlayerRow> {
   if (trimmed.length < 4) throw new Error("Enter your player code");
 
   const rows = await sql<PlayerRow>(
-    `select id, username, invite_code, country, color, session_token,
-            created_at::text as created_at, joined_team_at::text as joined_team_at
-     from players where invite_code = $1`,
+    `select ${PLAYER_SELECT} from players where invite_code = $1`,
     [trimmed],
   );
   const player = rows[0];
@@ -200,6 +212,15 @@ export function publicPlayer(player: PlayerRow) {
     username: player.username,
     country: player.country,
     color: player.color,
+    stats: {
+      pace: player.stat_pace,
+      shooting: player.stat_shooting,
+      passing: player.stat_passing,
+      dribbling: player.stat_dribbling,
+      defending: player.stat_defending,
+      physical: player.stat_physical,
+      overall: player.overall,
+    },
   };
 }
 

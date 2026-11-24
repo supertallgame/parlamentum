@@ -30,7 +30,14 @@ create table if not exists players (
   color text not null default '#10b981',
   session_token text unique,
   created_at timestamptz not null default now(),
-  joined_team_at timestamptz
+  joined_team_at timestamptz,
+  stat_pace int not null default 70,
+  stat_shooting int not null default 70,
+  stat_passing int not null default 70,
+  stat_dribbling int not null default 70,
+  stat_defending int not null default 70,
+  stat_physical int not null default 70,
+  overall int not null default 70
 );
 
 create table if not exists matches (
@@ -173,6 +180,71 @@ create table if not exists team_members (
 
 create index if not exists presidents_code_idx on presidents(access_code);
 create index if not exists team_members_country_idx on team_members(country);
+`,
+  },
+  {
+    name: "007_player_stats.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_pace'
+  ) then
+    alter table players add column stat_pace int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_shooting'
+  ) then
+    alter table players add column stat_shooting int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_passing'
+  ) then
+    alter table players add column stat_passing int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_dribbling'
+  ) then
+    alter table players add column stat_dribbling int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_defending'
+  ) then
+    alter table players add column stat_defending int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'stat_physical'
+  ) then
+    alter table players add column stat_physical int not null default 70;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'players' and column_name = 'overall'
+  ) then
+    alter table players add column overall int not null default 70;
+  end if;
+end $$;
+
+update players set
+  stat_pace = coalesce(stat_pace, 70),
+  stat_shooting = coalesce(stat_shooting, 70),
+  stat_passing = coalesce(stat_passing, 70),
+  stat_dribbling = coalesce(stat_dribbling, 70),
+  stat_defending = coalesce(stat_defending, 70),
+  stat_physical = coalesce(stat_physical, 70),
+  overall = coalesce(
+    overall,
+    round((
+      coalesce(stat_pace, 70) + coalesce(stat_shooting, 70) + coalesce(stat_passing, 70)
+      + coalesce(stat_dribbling, 70) + coalesce(stat_defending, 70) + coalesce(stat_physical, 70)
+    ) / 6.0)
+  );
 `,
   },
 ];

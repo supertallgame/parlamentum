@@ -4,6 +4,13 @@ import {
   FIELD_POSITIONS,
   type FieldPosition,
 } from "@/lib/positions";
+import {
+  actorStatForAction,
+  DEFAULT_STATS,
+  effectiveSuccessRate,
+  type ActionKind,
+  type PlayerStats,
+} from "@/lib/stats";
 
 export const REAL_MS_PER_GAME_MINUTE = 2000;
 export const MATCH_GAME_MINUTES = 90;
@@ -19,13 +26,15 @@ export type Seat = {
   kind: "human" | "bot";
   playerId: string | null;
   username: string;
+  stats: PlayerStats;
 };
 
 export type Option = {
   key: ChoiceKey;
   label: string;
-  /** Pass / dribble success rate 0–1. Shots ignore this. */
+  /** Base pass / dribble success rate 0–1 before stats. Shots ignore this. */
   successRate?: number;
+  action?: ActionKind;
   /** Shot lane if this option is a shot. */
   shotLane?: ShotLane;
   /** Abort chance / safe recycle. */
@@ -49,6 +58,8 @@ export type TerminalState = {
   startedAtMs: number;
   possession: Side;
   lineup: { home: Record<Position, Seat>; away: Record<Position, Seat> };
+  /** Average overall of each XI — stronger side presses opponent success %. */
+  teamPower: { home: number; away: number };
   pending: PendingEvent | null;
   /** Game minutes at which a new event should spawn (ascending). */
   schedule: number[];
@@ -136,18 +147,57 @@ function botName(side: Side, pos: Position) {
   return `${side === "home" ? "H" : "A"}-${pos}`;
 }
 
+function seatStats(
+  lookup: StatsLookup | undefined,
+  playerId: string | null,
+  username: string,
+): PlayerStats {
+  if (playerId && lookup?.byPlayerId[playerId]) {
+    return lookup.byPlayerId[playerId]!;
+  }
+  const byName = lookup?.byUsername[username.toLowerCase()];
+  return byName ?? DEFAULT_STATS;
+}
+
+function teamPowerFromLineup(
+  lineup: TerminalState["lineup"],
+): { home: number; away: number } {
+  const avg = (side: Side) => {
+    let sum = 0;
+    for (const pos of POSITIONS) {
+      sum += lineup[side][pos]?.stats?.overall ?? DEFAULT_STATS.overall;
+    }
+    return Math.round(sum / POSITIONS.length);
+  };
+  return { home: avg("home"), away: avg("away") };
+}
+
+export type StatsLookup = {
+  byPlayerId: Record<string, PlayerStats>;
+  byUsername: Record<string, PlayerStats>;
+};
+
 export function defaultLineup(
   homeName: string,
   awayName: string,
-  humans: { playerId: string; username: string; country: string; side: Side }[] = [],
+  humans: {
+    playerId: string;
+    username: string;
+    country: string;
+    side: Side;
+    stats?: PlayerStats;
+  }[] = [],
+  lookup?: StatsLookup,
 ): TerminalState["lineup"] {
   const mk = (side: Side, country: string) => {
     const seats = {} as Record<Position, Seat>;
     for (const pos of POSITIONS) {
+      const username = `${country.slice(0, 12)} ${pos}`;
       seats[pos] = {
         kind: "bot",
         playerId: null,
-        username: `${country.slice(0, 12)} ${pos}`,
+        username,
+        stats: seatStats(lookup, null, username),
       };
     }
     const pool = humans.filter((h) => h.side === side);
@@ -155,7 +205,12 @@ export function defaultLineup(
     let i = 0;
     for (const h of pool) {
       const pos = order[i++] ?? pick(() => Math.random(), POSITIONS);
-      seats[pos] = { kind: "human", playerId: h.playerId, username: h.username };
+      seats[pos] = {
+        kind: "human",
+        playerId: h.playerId,
+        username: h.username,
+        stats: h.stats ?? seatStats(lookup, h.playerId, h.username),
+      };
     }
     return seats;
   };
@@ -164,10 +219,16 @@ export function defaultLineup(
 
 function buildOptions(): Option[] {
   return [
-    { key: "A", label: "Short pass", successRate: 0.78 },
-    { key: "B", label: "Long ball", successRate: 0.52 },
-    { key: "C", label: "Dribble", successRate: 0.6 },
-    { key: "D", label: "Safe recycle", successRate: 0.92, abort: true },
+    { key: "A", label: "Short pass", successRate: 0.78, action: "short_pass" },
+    { key: "B", label: "Long ball", successRate: 0.52, action: "long_ball" },
+    { key: "C", label: "Dribble", successRate: 0.6, action: "dribble" },
+    {
+      key: "D",
+      label: "Safe recycle",
+      successRate: 0.88,
+      action: "recycle",
+      abort: true,
+    },
   ];
 }
 
@@ -176,7 +237,13 @@ function shotOptions(): Option[] {
     { key: "A", label: "Shoot LEFT", shotLane: "L" },
     { key: "B", label: "Shoot MIDDLE", shotLane: "M" },
     { key: "C", label: "Shoot RIGHT", shotLane: "R" },
-    { key: "D", label: "Pass it off", abort: true, successRate: 1 },
+    {
+      key: "D",
+      label: "Pass it off",
+      abort: true,
+      successRate: 0.86,
+      action: "lay_off",
+    },
   ];
 }
 
@@ -197,17 +264,29 @@ export function createTerminalState(opts: {
   matchId: string;
   home: string;
   away: string;
-  humans?: { playerId: string; username: string; country: string; side: Side }[];
+  humans?: {
+    playerId: string;
+    username: string;
+    country: string;
+    side: Side;
+    stats?: PlayerStats;
+  }[];
   /** Named squad from president roster (field positions). */
   roster?: {
     home: Partial<Record<Position, string>>;
     away: Partial<Record<Position, string>>;
   };
+  statsLookup?: StatsLookup;
   nowMs?: number;
 }): TerminalState {
   const now = opts.nowMs ?? Date.now();
   const rng = mulberry32(hashSeed(opts.matchId + ":kick"));
-  const lineup = defaultLineup(opts.home, opts.away, opts.humans);
+  const lineup = defaultLineup(
+    opts.home,
+    opts.away,
+    opts.humans,
+    opts.statsLookup,
+  );
   if (opts.roster) {
     for (const side of ["home", "away"] as Side[]) {
       const map = opts.roster[side];
@@ -220,15 +299,18 @@ export function createTerminalState(opts: {
           kind: "bot",
           playerId: null,
           username: name,
+          stats: seatStats(opts.statsLookup, null, name),
         };
       }
     }
   }
+  const power = teamPowerFromLineup(lineup);
   return {
     version: 1,
     startedAtMs: now,
     possession: rng() < 0.5 ? "home" : "away",
     lineup,
+    teamPower: power,
     pending: null,
     schedule: buildSchedule(opts.matchId),
     scheduleIndex: 0,
@@ -239,6 +321,27 @@ export function createTerminalState(opts: {
       },
     ],
   };
+}
+
+function resolveSeatStats(seat: Seat): PlayerStats {
+  return seat.stats ?? DEFAULT_STATS;
+}
+
+function resolveTeamPower(state: TerminalState, side: Side): number {
+  const stored = state.teamPower?.[side];
+  if (typeof stored === "number") return stored;
+  return teamPowerFromLineup(state.lineup)[side];
+}
+
+function optionSuccessRate(
+  opt: Option,
+  seat: Seat,
+  enemyOverall: number,
+): number | null {
+  if (opt.successRate == null) return null;
+  const action = opt.action ?? "short_pass";
+  const actor = actorStatForAction(resolveSeatStats(seat), action);
+  return effectiveSuccessRate(opt.successRate, actor, enemyOverall);
 }
 
 function actorSeat(state: TerminalState, side: Side, pos: Position): Seat {
@@ -354,36 +457,49 @@ function applyChoice(
     body: `${minute}' ${seat.username} picks ${choice} — ${opt.label}.`,
   });
 
+  const enemyOverall = resolveTeamPower(state, other);
+
   if (pending.kind === "build") {
-    const rate = opt.successRate ?? 0.6;
+    const rate = optionSuccessRate(opt, seat, enemyOverall) ?? 0.6;
     const rng = mulberry32(hashSeed(`${matchId}:res:${pending.id}:${choice}`));
     const ok = rng() < rate;
-    if (opt.abort) {
+    const pct = Math.round(rate * 100);
+    if (ok) {
       log.push({
         minute,
-        body: `${minute}' Safe keep. ${team} reset possession.`,
-      });
-      next = { ...next, possession: pending.side };
-    } else if (ok) {
-      log.push({
-        minute,
-        body: `${minute}' ${opt.label} connects (${Math.round(rate * 100)}%). ${team} keep the ball.`,
+        body: opt.abort
+          ? `${minute}' Safe keep (${pct}%). ${team} reset possession.`
+          : `${minute}' ${opt.label} connects (${pct}%). ${team} keep the ball.`,
       });
       next = { ...next, possession: pending.side };
     } else {
       log.push({
         minute,
-        body: `${minute}' ${opt.label} fails (${Math.round(rate * 100)}%). Turnover!`,
+        body: opt.abort
+          ? `${minute}' Recycle fails (${pct}%). Turnover!`
+          : `${minute}' ${opt.label} fails (${pct}%). Turnover!`,
       });
       next = { ...next, possession: other };
     }
   } else if (pending.kind === "shot") {
     if (opt.abort) {
-      log.push({
-        minute,
-        body: `${minute}' ${seat.username} lays it off — chance gone.`,
-      });
-      next = { ...next, possession: pending.side };
+      const rate = optionSuccessRate(opt, seat, enemyOverall) ?? 0.86;
+      const rng = mulberry32(hashSeed(`${matchId}:res:${pending.id}:${choice}`));
+      const ok = rng() < rate;
+      const pct = Math.round(rate * 100);
+      if (ok) {
+        log.push({
+          minute,
+          body: `${minute}' ${seat.username} lays it off (${pct}%) — chance gone.`,
+        });
+        next = { ...next, possession: pending.side };
+      } else {
+        log.push({
+          minute,
+          body: `${minute}' Lay-off fails (${pct}%). Turnover under pressure!`,
+        });
+        next = { ...next, possession: other };
+      }
     } else {
       const lane = opt.shotLane ?? "M";
       const gk = actorSeat(state, other, "GK");
@@ -585,6 +701,8 @@ export function toPublicTerminal(opts: {
   let publicPending: PublicTerminal["pending"] = null;
   if (pending) {
     const seat = actorSeat(opts.state, pending.side, pending.position);
+    const enemy: Side = pending.side === "home" ? "away" : "home";
+    const enemyOverall = resolveTeamPower(opts.state, enemy);
     publicPending = {
       id: pending.id,
       minute: pending.minute,
@@ -592,7 +710,14 @@ export function toPublicTerminal(opts: {
       side: pending.side,
       position: pending.position,
       actor: seat.username,
-      options: pending.options.map((o) => ({ key: o.key, label: o.label })),
+      options: pending.options.map((o) => {
+        const rate = optionSuccessRate(o, seat, enemyOverall);
+        return {
+          key: o.key,
+          label:
+            rate == null ? o.label : `${o.label} (${Math.round(rate * 100)}%)`,
+        };
+      }),
       secondsLeft: Math.max(0, Math.ceil((pending.deadlineMs - now) / 1000)),
       youDecide: !!(
         opts.playerId &&
