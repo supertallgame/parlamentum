@@ -748,9 +748,10 @@ export function AdminDesk() {
           Presidents &amp; codes
         </h2>
         <p className="text-sm text-white/55">
-          Rename, reassign country (moves the whole squad), or delete. Locked
-          while that country has a live match. Codes stay visible for every
-          admin.
+          Rename, reassign country from the list (moves the whole squad), or
+          delete. Country is select-only — existing names stay available.
+          Locked while that country has a live match. Codes stay visible for
+          every admin.
         </p>
         {(dash?.presidents?.length ?? 0) === 0 ? (
           <p className="rounded-xl border border-white/10 bg-black/30 px-4 py-5 text-sm text-white/55">
@@ -790,17 +791,27 @@ export function AdminDesk() {
                       className="h-9 max-w-[12rem] bg-black/20"
                       maxLength={32}
                     />
-                    <CountryInput
-                      className="h-9 max-w-[14rem] bg-black/20"
+                    <SelectField
+                      className="h-9 max-w-[16rem] bg-black/20"
                       value={draft.country}
                       disabled={locked}
-                      onChange={(value) =>
+                      onChange={(e) =>
                         setPresEdits((ed) => ({
                           ...ed,
-                          [p.id]: { ...draft, country: value },
+                          [p.id]: { ...draft, country: e.target.value },
                         }))
                       }
-                    />
+                    >
+                      {!countrySuggestions().includes(draft.country) &&
+                        draft.country && (
+                          <option value={draft.country}>{draft.country}</option>
+                        )}
+                      {countrySuggestions().map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </SelectField>
                     <Button
                       size="sm"
                       className="bg-emerald-500 text-black hover:bg-emerald-400"
