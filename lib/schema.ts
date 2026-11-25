@@ -54,7 +54,13 @@ create table if not exists matches (
   created_at timestamptz not null default now(),
   is_secret boolean not null default false,
   invite_token text unique,
-  tester_player_id text references players(id) on delete set null
+  tester_player_id text references players(id) on delete set null,
+  is_private boolean not null default false,
+  private_code text unique,
+  home_admin_id text references admins(id) on delete set null,
+  away_player_id text references players(id) on delete set null,
+  home_ready boolean not null default false,
+  away_ready boolean not null default false
 );
 
 create table if not exists match_events (
@@ -336,6 +342,53 @@ create table if not exists match_chat_messages (
 );
 
 create index if not exists match_chat_match_idx on match_chat_messages(match_id, created_at);
+`,
+  },
+  {
+    name: "012_private_matches.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'is_private'
+  ) then
+    alter table matches add column is_private boolean not null default false;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'private_code'
+  ) then
+    alter table matches add column private_code text unique;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'home_admin_id'
+  ) then
+    alter table matches add column home_admin_id text references admins(id) on delete set null;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'away_player_id'
+  ) then
+    alter table matches add column away_player_id text references players(id) on delete set null;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'home_ready'
+  ) then
+    alter table matches add column home_ready boolean not null default false;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'away_ready'
+  ) then
+    alter table matches add column away_ready boolean not null default false;
+  end if;
+end $$;
+
+create index if not exists matches_private_code_idx on matches(private_code);
+create index if not exists matches_private_idx on matches(is_private);
 `,
   },
 ];

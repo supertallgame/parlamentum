@@ -1,5 +1,5 @@
 import { err, json } from "@/lib/api";
-import { requirePlayer } from "@/lib/auth";
+import { getAdminSession, getPlayerSession } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
@@ -19,12 +19,9 @@ export async function POST(req: Request, ctx: Ctx) {
     return err("Cross-site request blocked", 403);
   }
 
-  let player: { id: string; username: string };
-  try {
-    player = await requirePlayer();
-  } catch {
-    return err("Not signed in", 401);
-  }
+  const player = await getPlayerSession();
+  const admin = await getAdminSession();
+  if (!player && !admin) return err("Not signed in", 401);
 
   const { id: matchId } = await ctx.params;
   const body = (await req.json().catch(() => null)) as {
@@ -67,7 +64,8 @@ export async function POST(req: Request, ctx: Ctx) {
     homeScore: hs,
     awayScore: as,
     state,
-    playerId: player.id,
+    playerId: player?.id ?? null,
+    adminId: admin?.id ?? null,
     choice,
   });
   if ("error" in result) return err(result.error, 400);

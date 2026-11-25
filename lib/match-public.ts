@@ -31,6 +31,7 @@ async function rowsToPublic(
   }[],
   playerId: string | null,
   advance: boolean,
+  adminId: string | null = null,
 ): Promise<MatchPublic[]> {
   const out: MatchPublic[] = [];
 
@@ -74,6 +75,7 @@ async function rowsToPublic(
             homeScore,
             awayScore,
             playerId,
+            adminId,
           })
         : null;
 
@@ -112,6 +114,7 @@ export async function listMatches(opts: {
      from matches
      where status in ('live', 'scheduled', 'finished')
        and coalesce(is_secret, false) = false
+       and coalesce(is_private, false) = false
      order by
        case status when 'live' then 0 when 'scheduled' then 1 else 2 end,
        created_at desc
@@ -166,7 +169,9 @@ export async function getMatchById(
   }>(
     `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
      from matches
-     where id = $1 and coalesce(is_secret, false) = false
+     where id = $1
+       and coalesce(is_secret, false) = false
+       and coalesce(is_private, false) = false
      limit 1`,
     [matchId],
   );
@@ -175,6 +180,43 @@ export async function getMatchById(
     matches,
     opts.playerId ?? null,
     !!opts.advance,
+  );
+  return pub ?? null;
+}
+
+/** Load a private 1v1 match by lobby code (never listed on the public board). */
+export async function getMatchByPrivateCode(
+  code: string,
+  opts: {
+    playerId?: string | null;
+    adminId?: string | null;
+    advance?: boolean;
+  } = {},
+): Promise<MatchPublic | null> {
+  const trimmed = code.trim();
+  if (trimmed.length < 4) return null;
+  const matches = await sql<{
+    id: string;
+    home_country: string;
+    away_country: string;
+    status: string;
+    home_score: number;
+    away_score: number;
+    minute: number;
+    terminal_state: TerminalState | null;
+  }>(
+    `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
+     from matches
+     where private_code = $1 and coalesce(is_private, false) = true
+     limit 1`,
+    [trimmed],
+  );
+  if (!matches[0]) return null;
+  const [pub] = await rowsToPublic(
+    matches,
+    opts.playerId ?? null,
+    !!opts.advance,
+    opts.adminId ?? null,
   );
   return pub ?? null;
 }

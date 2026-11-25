@@ -135,6 +135,12 @@ export async function kickoffTerminal(
      * Never pass this for real cup matches.
      */
     testControlAll?: { playerId: string; stats: PlayerStats } | null;
+    /** PRIVATE 1v1 ONLY — admin Home vs player Away. */
+    privateDual?: {
+      homeAdminId: string;
+      awayPlayerId: string;
+      stats: PlayerStats;
+    } | null;
   },
 ) {
   const roster = {
@@ -151,10 +157,12 @@ export async function kickoffTerminal(
     home,
     away,
     humans: withStats,
-    roster: opts?.testControlAll ? undefined : roster,
+    roster:
+      opts?.testControlAll || opts?.privateDual ? undefined : roster,
     statsLookup,
     // Stats are snapshotted onto each seat here — mid-match upgrades do not apply.
     testControlAll: opts?.testControlAll ?? null,
+    privateDual: opts?.privateDual ?? null,
   });
   await sql(
     `update matches set status = 'live', started_at = now(), ended_at = null,

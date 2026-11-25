@@ -251,15 +251,22 @@ export function PlayerDesk() {
           )}
           {live.map((m) =>
             m.terminal ? (
-              <MatchTerminal
-                key={m.id}
-                matchId={m.id}
-                home={m.home}
-                away={m.away}
-                terminal={m.terminal}
-                onChoose={sendChoice}
-                busy={choiceBusy}
-              />
+              <div key={m.id} className="space-y-2">
+                <Link
+                  href={`/match/${m.id}`}
+                  className="text-xs text-emerald-300/90 underline-offset-2 hover:underline"
+                >
+                  Open big match room →
+                </Link>
+                <MatchTerminal
+                  matchId={m.id}
+                  home={m.home}
+                  away={m.away}
+                  terminal={m.terminal}
+                  onChoose={sendChoice}
+                  busy={choiceBusy}
+                />
+              </div>
             ) : (
               <article
                 key={m.id}
@@ -271,6 +278,12 @@ export function PlayerDesk() {
                 <h3 className="mt-1 font-[family-name:var(--font-fraunces)] text-lg text-white">
                   {m.home} {m.homeScore}–{m.awayScore} {m.away}
                 </h3>
+                <Link
+                  href={`/match/${m.id}`}
+                  className="mt-2 inline-block text-xs text-emerald-300/90 underline-offset-2 hover:underline"
+                >
+                  Open match room →
+                </Link>
                 <ul className="mt-3 max-h-40 space-y-2 overflow-y-auto text-sm text-white/75">
                   {(m.events.length
                     ? m.events

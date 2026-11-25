@@ -12,7 +12,9 @@ type Ctx = { params: Promise<{ id: string }> };
 async function assertPublicMatch(matchId: string) {
   const rows = await sql<{ id: string }>(
     `select id from matches
-     where id = $1 and coalesce(is_secret, false) = false
+     where id = $1
+       and coalesce(is_secret, false) = false
+       and coalesce(is_private, false) = false
      limit 1`,
     [matchId],
   );

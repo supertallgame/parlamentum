@@ -79,6 +79,12 @@ export type TerminalState = {
    * When set, that playerId may choose for any pending seat.
    */
   testPuppetPlayerId?: string | null;
+  /**
+   * PRIVATE 1v1 ONLY — admin controls all Home seats; player controls all Away.
+   * Never set for public cup matches.
+   */
+  privateHomeAdminId?: string | null;
+  privateAwayPlayerId?: string | null;
 };
 
 export type PublicLineupSeat = {
@@ -176,6 +182,8 @@ export function normalizeTerminalState(state: TerminalState): TerminalState {
     clockPauseMs: state.clockPauseMs ?? 0,
     pauseStartedAtMs: state.pauseStartedAtMs ?? null,
     testPuppetPlayerId: state.testPuppetPlayerId ?? null,
+    privateHomeAdminId: state.privateHomeAdminId ?? null,
+    privateAwayPlayerId: state.privateAwayPlayerId ?? null,
   };
 }
 
@@ -395,6 +403,39 @@ export function applySecretTestPuppet(
   return next;
 }
 
+/**
+ * PRIVATE 1v1 ONLY. Admin drives Home tester1…11; challenger drives Away.
+ * All seats snapshotted at the given stats (usually 70 flat).
+ */
+export function applyPrivateDualControl(
+  lineup: TerminalState["lineup"],
+  awayPlayerId: string,
+  stats: PlayerStats,
+): TerminalState["lineup"] {
+  const next = {
+    home: { ...lineup.home },
+    away: { ...lineup.away },
+  };
+  let n = 1;
+  for (const pos of POSITIONS) {
+    next.home[pos] = {
+      kind: "human",
+      // Home is driven by privateHomeAdminId, not a player id.
+      playerId: null,
+      username: `tester${n}`,
+      stats: { ...stats },
+    };
+    next.away[pos] = {
+      kind: "human",
+      playerId: awayPlayerId,
+      username: `tester${n}`,
+      stats: { ...stats },
+    };
+    n += 1;
+  }
+  return next;
+}
+
 export function createTerminalState(opts: {
   matchId: string;
   home: string;
@@ -418,6 +459,14 @@ export function createTerminalState(opts: {
    * Omit for normal matches (bots / real players).
    */
   testControlAll?: { playerId: string; stats: PlayerStats } | null;
+  /**
+   * PRIVATE 1v1 ONLY — admin Home XI vs player Away XI, flat stats.
+   */
+  privateDual?: {
+    homeAdminId: string;
+    awayPlayerId: string;
+    stats: PlayerStats;
+  } | null;
 }): TerminalState {
   const now = opts.nowMs ?? Date.now();
   const rng = mulberry32(hashSeed(opts.matchId + ":kick"));
@@ -427,7 +476,7 @@ export function createTerminalState(opts: {
     opts.humans,
     opts.statsLookup,
   );
-  if (opts.roster && !opts.testControlAll) {
+  if (opts.roster && !opts.testControlAll && !opts.privateDual) {
     for (const side of ["home", "away"] as Side[]) {
       const map = opts.roster[side];
       for (const pos of POSITIONS) {
@@ -445,6 +494,8 @@ export function createTerminalState(opts: {
     }
   }
   let testPuppetPlayerId: string | null = null;
+  let privateHomeAdminId: string | null = null;
+  let privateAwayPlayerId: string | null = null;
   if (opts.testControlAll) {
     lineup = applySecretTestPuppet(
       lineup,
@@ -452,8 +503,21 @@ export function createTerminalState(opts: {
       opts.testControlAll.stats,
     );
     testPuppetPlayerId = opts.testControlAll.playerId;
+  } else if (opts.privateDual) {
+    lineup = applyPrivateDualControl(
+      lineup,
+      opts.privateDual.awayPlayerId,
+      opts.privateDual.stats,
+    );
+    privateHomeAdminId = opts.privateDual.homeAdminId;
+    privateAwayPlayerId = opts.privateDual.awayPlayerId;
   }
   const power = teamPowerFromLineup(lineup);
+  const kickBody = opts.privateDual
+    ? `Kickoff — ${opts.home} vs ${opts.away}. PRIVATE 1v1: admin controls Home tester1…11, challenger controls Away. Flat 70 OVR.`
+    : opts.testControlAll
+      ? `Kickoff — ${opts.home} vs ${opts.away}. SECRET TEST: you control every seat (tester1… · Home/Away). Idle 2s=1'; 10s to choose.`
+      : `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`;
   return {
     version: 1,
     startedAtMs: now,
@@ -466,14 +530,9 @@ export function createTerminalState(opts: {
     clockPauseMs: 0,
     pauseStartedAtMs: null,
     testPuppetPlayerId,
-    log: [
-      {
-        minute: 0,
-        body: opts.testControlAll
-          ? `Kickoff — ${opts.home} vs ${opts.away}. SECRET TEST: you control every seat (tester1… · Home/Away). Idle 2s=1'; 10s to choose.`
-          : `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`,
-      },
-    ],
+    privateHomeAdminId,
+    privateAwayPlayerId,
+    log: [{ minute: 0, body: kickBody }],
   };
 }
 
@@ -905,12 +964,34 @@ export function advanceTerminal(opts: {
 function canControlSeat(
   state: TerminalState,
   seat: Seat,
-  playerId: string | null | undefined,
+  pendingSide: Side,
+  opts: { playerId?: string | null; adminId?: string | null },
 ): boolean {
-  if (!playerId || seat.kind !== "human") return false;
-  if (seat.playerId === playerId) return true;
+  if (seat.kind !== "human") return false;
+  // Private 1v1: admin = Home XI, player = Away XI.
+  if (
+    state.privateHomeAdminId &&
+    opts.adminId &&
+    opts.adminId === state.privateHomeAdminId &&
+    pendingSide === "home"
+  ) {
+    return true;
+  }
+  if (
+    state.privateAwayPlayerId &&
+    opts.playerId &&
+    opts.playerId === state.privateAwayPlayerId &&
+    pendingSide === "away"
+  ) {
+    return true;
+  }
+  if (opts.playerId && seat.playerId === opts.playerId) return true;
   // Secret-test puppet only — never used for normal cup matches.
-  return !!state.testPuppetPlayerId && state.testPuppetPlayerId === playerId;
+  return !!(
+    opts.playerId &&
+    state.testPuppetPlayerId &&
+    state.testPuppetPlayerId === opts.playerId
+  );
 }
 
 export function submitChoice(opts: {
@@ -920,7 +1001,8 @@ export function submitChoice(opts: {
   homeScore: number;
   awayScore: number;
   state: TerminalState;
-  playerId: string;
+  playerId?: string | null;
+  adminId?: string | null;
   choice: ChoiceKey;
   nowMs?: number;
 }): AdvanceResult | { error: string } {
@@ -929,7 +1011,12 @@ export function submitChoice(opts: {
   const pending = state.pending;
   if (!pending) return { error: "No decision pending" };
   const seat = actorSeat(state, pending.side, pending.position);
-  if (!canControlSeat(state, seat, opts.playerId)) {
+  if (
+    !canControlSeat(state, seat, pending.side, {
+      playerId: opts.playerId,
+      adminId: opts.adminId,
+    })
+  ) {
     return { error: "Not your decision" };
   }
   if (!pending.options.some((o) => o.key === opts.choice)) {
@@ -953,6 +1040,7 @@ export function toPublicTerminal(opts: {
   homeScore: number;
   awayScore: number;
   playerId?: string | null;
+  adminId?: string | null;
   nowMs?: number;
 }): PublicTerminal {
   const now = opts.nowMs ?? Date.now();
@@ -982,7 +1070,10 @@ export function toPublicTerminal(opts: {
         };
       }),
       secondsLeft: Math.max(0, Math.ceil((pending.deadlineMs - now) / 1000)),
-      youDecide: canControlSeat(state, seat, opts.playerId),
+      youDecide: canControlSeat(state, seat, pending.side, {
+        playerId: opts.playerId,
+        adminId: opts.adminId,
+      }),
     };
   }
   return {
