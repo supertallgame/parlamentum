@@ -1,5 +1,4 @@
 import { json } from "@/lib/api";
-import { goldTowardPlayer } from "@/lib/bonus";
 import { sql } from "@/lib/db";
 import {
   isPrivateCountry,
@@ -12,7 +11,7 @@ function isHiddenCountry(country: string | null | undefined) {
   return isSecretCountry(country) || isPrivateCountry(country);
 }
 
-/** Public directory of cup players (stats visible, no codes). */
+/** Public directory of cup players (stats visible, no codes). Stats are admin-only. */
 export async function GET() {
   const players = await sql<{
     id: string;
@@ -41,7 +40,6 @@ export async function GET() {
     [SECRET_HOME, SECRET_AWAY, PRIVATE_HOME, PRIVATE_AWAY],
   );
 
-  // Enlisted nations from accepted presidents — even with 0 players.
   const nations = await sql<{ country: string }>(
     `select distinct country from presidents
      where country is not null and trim(country) <> ''
@@ -57,11 +55,9 @@ export async function GET() {
   }
   const countries = [...countrySet].sort((a, b) => a.localeCompare(b));
 
-  const out = [];
-  for (const p of players) {
-    if (isHiddenCountry(p.country)) continue;
-    const gold = await goldTowardPlayer(p.id);
-    out.push({
+  const out = players
+    .filter((p) => !isHiddenCountry(p.country))
+    .map((p) => ({
       id: p.id,
       username: p.username,
       country: p.country,
@@ -75,14 +71,7 @@ export async function GET() {
         physical: p.stat_physical,
         overall: p.overall,
       },
-      bonus: {
-        acceptedGold: gold.accepted,
-        pendingGold: gold.pending,
-        remainingGold: gold.remaining,
-        capped: gold.remaining < 25,
-      },
-    });
-  }
+    }));
 
   return json({ players: out, countries });
 }

@@ -9,6 +9,7 @@ import {
   type TerminalPublic,
 } from "@/components/match-terminal";
 import { MatchPitch } from "@/components/match-pitch";
+import { MatchAdsRail } from "@/components/match-ads-rail";
 
 type MatchView = {
   id: string;
@@ -147,7 +148,7 @@ export function MatchRoom({ matchId }: { matchId: string }) {
     : null;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.25em] text-emerald-300/80">
@@ -159,8 +160,8 @@ export function MatchRoom({ matchId }: { matchId: string }) {
               : "Loading…"}
           </h1>
           <p className="mt-1 text-sm text-white/55">
-            Big terminal, pitch map, and public match chat. Stat upgrades during
-            a live match only apply after full time / next kickoff.
+            Ads on the left while live, terminal + pitch in the middle, public
+            chat on the right. Mid-match stat edits apply after full time.
           </p>
         </div>
         <Button
@@ -174,7 +175,16 @@ export function MatchRoom({ matchId }: { matchId: string }) {
 
       {error && <p className="text-sm text-red-300">{error}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_0.9fr]">
+      <div className="grid gap-6 lg:grid-cols-[0.85fr_1.35fr_0.9fr]">
+        {match ? (
+          <MatchAdsRail
+            matchId={match.id}
+            matchLive={match.status === "live"}
+          />
+        ) : (
+          <div className="text-sm text-white/40">Loading ads…</div>
+        )}
+
         <div className="space-y-6">
           {terminal && match ? (
             <MatchTerminal

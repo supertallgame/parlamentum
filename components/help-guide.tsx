@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import {
-  BONUS_GOLD_CAP_PER_PLAYER,
-  BONUS_GOLD_PER_UPGRADE,
-  BONUS_PAYMENT_HOURS,
-  BONUS_PAY_CONTACT,
-} from "@/lib/bonus-constants";
+import { AD_GOLD_SUGGESTED_PER_MATCH, AD_PAY_CONTACT } from "@/lib/ad-constants";
 
 const SECTIONS: { id: string; title: string; body: string[] }[] = [
   {
@@ -68,14 +63,21 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     ],
   },
   {
-    id: "players-bonus",
-    title: "Players page & bonuses",
+    id: "players",
+    title: "Players page",
     body: [
       "Open /players to browse everyone. Filter by country, name, min overall, and sort A–Z or by OVR.",
-      `Click Bonus to buy +1 on one attribute for ${BONUS_GOLD_PER_UPGRADE}g (max ${BONUS_GOLD_CAP_PER_PLAYER}g per player).`,
-      "You can boost teammates or yourself.",
-      `Pay in Parlamentum: message ${BONUS_PAY_CONTACT.username} in ${BONUS_PAY_CONTACT.region}, ${BONUS_PAY_CONTACT.country}, then wait for an admin to Accept.`,
-      `Unpaid requests auto-decline after ${BONUS_PAYMENT_HOURS} hours. Chat with admins while pending; chat closes on accept/decline.`,
+      "Stats are admin-only — there is no pay-to-win upgrade shop.",
+    ],
+  },
+  {
+    id: "ads",
+    title: "Match advertising",
+    body: [
+      "On a live match room, use Advertise to open a saved chat with an admin (separate from your player login).",
+      `Suggested rate: ${AD_GOLD_SUGGESTED_PER_MATCH}g Parlamentum gold per live match banner — final price is confirmed in chat.`,
+      `Payment contact: ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}.`,
+      "Approved ads appear on the left side of the match while it is live.",
     ],
   },
 ];
@@ -93,7 +95,7 @@ export function HelpGuide() {
           </h1>
           <p className="max-w-2xl text-sm text-white/65">
             A short guide to every part of the Cup site — matches, desks, stats,
-            and bonuses.
+            and advertising.
           </p>
         </div>
         <Button
@@ -140,8 +142,8 @@ export function HelpGuide() {
 
       <p className="text-sm text-white/45">
         Need a country or player account? Message{" "}
-        {BONUS_PAY_CONTACT.username} in {BONUS_PAY_CONTACT.region},{" "}
-        {BONUS_PAY_CONTACT.country} on Parlamentum.
+        {AD_PAY_CONTACT.username} in {AD_PAY_CONTACT.region},{" "}
+        {AD_PAY_CONTACT.country} on Parlamentum.
       </p>
     </main>
   );

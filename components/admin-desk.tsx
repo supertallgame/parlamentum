@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { PlayerStatsView } from "@/components/player-stats-view";
+import { AdminAdsPanel } from "@/components/admin-ads-panel";
+
 type PlayerAccount = {
   id: string;
   username: string;
@@ -804,15 +806,15 @@ export function AdminDesk() {
         )}
       </section>
 
+      <AdminAdsPanel />
+
       <section className="space-y-4">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-          Bonus upgrade requests
+          Legacy bonus requests (retired)
         </h2>
         <p className="text-sm text-white/55">
-          Players boost each other (or themselves) for 25g via Parlamentum —
-          they message Supertallgamer in Goiás, Brazil to pay. Accept only after
-          you received the gold. Pending chats stay open until accept/decline or
-          24h auto-expire.
+          Pay-to-win bonuses are off. New requests are blocked. Only admins edit
+          stats. Old threads below are read-only history.
         </p>
         {(bonusRequests.filter((r) => r.status === "pending").length === 0 &&
           bonusRequests.length === 0) && (
@@ -853,23 +855,14 @@ export function AdminDesk() {
                     Chat
                   </Button>
                   {r.status === "pending" && (
-                    <>
-                      <Button
-                        size="sm"
-                        className="bg-emerald-500 text-black hover:bg-emerald-400"
-                        onClick={() => void decideBonus(r.id, "accept")}
-                      >
-                        Accept (paid)
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="border-red-400/40 bg-transparent text-red-300"
-                        onClick={() => void decideBonus(r.id, "decline")}
-                      >
-                        Decline
-                      </Button>
-                    </>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-red-400/40 bg-transparent text-red-300"
+                      onClick={() => void decideBonus(r.id, "decline")}
+                    >
+                      Close / decline
+                    </Button>
                   )}
                 </div>
               </div>

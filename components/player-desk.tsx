@@ -229,12 +229,12 @@ export function PlayerDesk() {
         </h2>
         <p className="text-sm text-white/55">
           Admins set these. Higher attributes improve your terminal success % —
-          a stronger opposing XI can still pull it down. Boost yourself or others
-          on the{" "}
+          a stronger opposing XI can still pull it down. There is no pay-to-win
+          shop — only admins can raise stats. Browse the roster on the{" "}
           <Link href="/players" className="text-emerald-300 underline-offset-4 hover:underline">
             players page
-          </Link>{" "}
-          (25g via Parlamentum DM to Supertallgamer in Goiás, Brazil; 100g cap).
+          </Link>
+          .
         </p>
         <PlayerStatsView stats={player.stats || DEFAULT_STATS} />
       </section>

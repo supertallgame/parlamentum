@@ -19,11 +19,12 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 ## What it does
 
 - **Home (`/`)**: watch live matches; **How does it work** → `/help`; **View players** → `/players`; **Register** → `/register`; enter a player code to open the desk.
-- **Players (`/players`)**: public roster + **Bonus** upgrades (+1 to a chosen stat for 25g). Cap **100g per player**. Pay by messaging **Supertallgamer** in Parlamentum (**Goiás, Brazil**); admin accepts after payment (24h auto-decline). Admins can chat while pending.
+- **Players (`/players`)**: public roster browse + filters. Stats are **admin-only** (no pay-to-win upgrades).
+- **Match room (`/match/[id]`)**: live terminal + pitch, public chat, and a **left ads rail**. Sponsors hit Advertise to open a saved admin chat (cookie `pwc_ad` — does not sign you out of player/admin). Suggested rate **100g** Parlamentum gold per live match banner; admin confirms payment (usually message **Supertallgamer** in Goiás, Brazil).
 - **Register (`/register`)**: claim a country (presidents only), then message **Supertallgamer** on Parlamentum (Goiás, Brazil).
 - **President desk (`/president`)**: sign in with a president code (stays signed in). Place nation players on field spots (list hides once everyone is placed); change spots before/after matches only — locked while your country is live.
 - **Player desk (`/player`)**: nation tag + color, cup chat, **match terminal** (choices when it’s your spot).
-- **Admin (`/admin`)**: username + `ADMIN_DOOR_CODE`. Accept registrations by assigning the official country + president code; rename / reassign / delete presidents (blocked while that country has a live match); select a player to edit stats / overall; manage players/matches.
+- **Admin (`/admin`)**: username + `ADMIN_DOOR_CODE`. Accept registrations; edit player stats; manage matches; answer **ad inquiries** and place live banners after payment.
 
 ## Run locally
 
