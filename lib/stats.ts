@@ -29,8 +29,8 @@ export type ActionKind =
   | "lay_off";
 
 /** Success odds never hit 100% or collapse to ~1%. */
-export const SUCCESS_FLOOR = 0.15;
-export const SUCCESS_CEILING = 0.92;
+export const SUCCESS_FLOOR = 0.12;
+export const SUCCESS_CEILING = 0.86;
 
 export const DEFAULT_STAT = 70;
 
@@ -94,15 +94,17 @@ export function actorStatForAction(
 /**
  * Base action rate tuned by the actor's relevant attribute and the
  * opposing team's overall (stronger opposition pulls the % down).
+ * Even even matchups keep a bit of friction so 70-vs-70 is not free.
  */
 export function effectiveSuccessRate(
   baseRate: number,
   actorStat: number,
   enemyTeamOverall: number,
 ): number {
-  const skill = (clampStat(actorStat) - DEFAULT_STAT) * 0.0038;
-  const pressure = (clampStat(enemyTeamOverall) - DEFAULT_STAT) * 0.0028;
-  const raw = baseRate + skill - pressure;
+  const skill = (clampStat(actorStat) - DEFAULT_STAT) * 0.004;
+  const pressure = (clampStat(enemyTeamOverall) - DEFAULT_STAT) * 0.0045;
+  const matchFriction = 0.04;
+  const raw = baseRate + skill - pressure - matchFriction;
   return Math.min(SUCCESS_CEILING, Math.max(SUCCESS_FLOOR, raw));
 }
 

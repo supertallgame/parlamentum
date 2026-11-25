@@ -279,13 +279,13 @@ export function defaultLineup(
 
 function buildOptions(): Option[] {
   return [
-    { key: "A", label: "Short pass", successRate: 0.78, action: "short_pass" },
-    { key: "B", label: "Long ball", successRate: 0.52, action: "long_ball" },
-    { key: "C", label: "Dribble", successRate: 0.6, action: "dribble" },
+    { key: "A", label: "Short pass", successRate: 0.64, action: "short_pass" },
+    { key: "B", label: "Long ball", successRate: 0.4, action: "long_ball" },
+    { key: "C", label: "Dribble", successRate: 0.48, action: "dribble" },
     {
       key: "D",
       label: "Safe recycle",
-      successRate: 0.88,
+      successRate: 0.74,
       action: "recycle",
       abort: true,
     },
@@ -301,7 +301,7 @@ function shotOptions(): Option[] {
       key: "D",
       label: "Pass it off",
       abort: true,
-      successRate: 0.86,
+      successRate: 0.72,
       action: "lay_off",
     },
   ];
