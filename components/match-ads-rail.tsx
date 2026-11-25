@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  AD_GOLD_MINIMUM,
-  AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_COUNTRY_SCALE_THRESHOLD,
   AD_MATCH_REAL_SECONDS,
   AD_PAY_CONTACT,
-  AD_SECONDS_PER_GOLD,
-  adGoldForSeconds,
+  adPricingForCountryCount,
+  type AdPricing,
 } from "@/lib/ad-constants";
 
 type Ad = {
@@ -30,6 +29,8 @@ type Props = {
   matchLive: boolean;
 };
 
+const FALLBACK = adPricingForCountryCount(0);
+
 export function MatchAdsRail({ matchId, matchLive }: Props) {
   const [ads, setAds] = useState<Ad[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
@@ -38,9 +39,7 @@ export function MatchAdsRail({ matchId, matchLive }: Props) {
   const [sponsorName, setSponsorName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [suggestedGold, setSuggestedGold] = useState(
-    AD_GOLD_SUGGESTED_PER_MATCH,
-  );
+  const [pricing, setPricing] = useState<AdPricing>(FALLBACK);
   const endRef = useRef<HTMLDivElement>(null);
 
   const pullAds = useCallback(async () => {
@@ -53,9 +52,7 @@ export function MatchAdsRail({ matchId, matchLive }: Props) {
     const res = await fetch("/api/ads/inquiry");
     const data = await res.json().catch(() => null);
     if (!res.ok) return;
-    if (data.pricing?.suggestedGold) {
-      setSuggestedGold(data.pricing.suggestedGold);
-    }
+    if (data.pricing) setPricing(data.pricing as AdPricing);
     if (data.inquiry) {
       setMessages(data.messages || []);
       setChatOpen(true);
@@ -93,6 +90,7 @@ export function MatchAdsRail({ matchId, matchLive }: Props) {
         setError(data?.error || "Could not open chat");
         return;
       }
+      if (data.pricing) setPricing(data.pricing as AdPricing);
       setChatOpen(true);
       await pullInquiry();
     } finally {
@@ -129,18 +127,26 @@ export function MatchAdsRail({ matchId, matchLive }: Props) {
           Sideline ads
         </p>
         <p className="mt-1 text-sm text-white/65">
-          <span className="font-mono text-amber-200">{suggestedGold}g</span> /
-          full {AD_MATCH_REAL_SECONDS}s match (
-          <span className="font-mono text-amber-200/90">
-            {AD_SECONDS_PER_GOLD}s
-          </span>{" "}
-          per 1g). Min{" "}
-          <span className="font-mono text-amber-200">{AD_GOLD_MINIMUM}g</span>
-          ; 20s ≈{" "}
           <span className="font-mono text-amber-200">
-            {adGoldForSeconds(20)}g
+            {pricing.suggestedGold}g
+          </span>{" "}
+          / full {AD_MATCH_REAL_SECONDS}s (
+          <span className="font-mono text-amber-200/90">
+            {pricing.goldPerSecond}g/s
           </span>
-          . Chat is saved separately — your player login stays signed in.
+          ). Min{" "}
+          <span className="font-mono text-amber-200">
+            {pricing.minimumGold}g
+          </span>
+          ; 20s ={" "}
+          <span className="font-mono text-amber-200">
+            {pricing.example20sGold}g
+          </span>
+          .{" "}
+          {pricing.scaled
+            ? `Scaled tier (${pricing.countryCount}+ nations).`
+            : `Early tier · ${pricing.countryCount}/${AD_COUNTRY_SCALE_THRESHOLD} nations.`}{" "}
+          Chat is saved separately — your player login stays signed in.
         </p>
         {!chatOpen ? (
           <div className="mt-3 space-y-2">

@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  AD_GOLD_MINIMUM,
-  AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_COUNTRY_SCALE_THRESHOLD,
+  AD_GOLD_BASE_PER_MATCH,
+  AD_GOLD_MINIMUM_BASE,
+  AD_GOLD_MINIMUM_SCALED,
+  AD_GOLD_SCALED_PER_MATCH,
   AD_MATCH_REAL_SECONDS,
-  AD_SECONDS_PER_GOLD,
-  adGoldForSeconds,
+  adPricingForCountryCount,
 } from "@/lib/ad-constants";
 
 type Inquiry = {
@@ -122,10 +124,14 @@ export function AdminAdsPanel() {
         Match advertising
       </h2>
       <p className="text-sm text-white/55">
-        Rate {AD_GOLD_SUGGESTED_PER_MATCH}g / {AD_MATCH_REAL_SECONDS}s match (
-        {AD_SECONDS_PER_GOLD}s per 1g). Minimum {AD_GOLD_MINIMUM}g; 20s ≈{" "}
-        {adGoldForSeconds(20)}g. Chat tells sponsors where to pay; after
-        payment, place the ad on a match id.
+        Early (&lt;{AD_COUNTRY_SCALE_THRESHOLD} nations):{" "}
+        {AD_GOLD_BASE_PER_MATCH}g / {AD_MATCH_REAL_SECONDS}s (1g/s), min{" "}
+        {AD_GOLD_MINIMUM_BASE}g, 20s ={" "}
+        {adPricingForCountryCount(0).example20sGold}g. At{" "}
+        {AD_COUNTRY_SCALE_THRESHOLD}+ nations: {AD_GOLD_SCALED_PER_MATCH}g /
+        match (1.5g/s), min {AD_GOLD_MINIMUM_SCALED}g, 20s ={" "}
+        {adPricingForCountryCount(AD_COUNTRY_SCALE_THRESHOLD).example20sGold}g.
+        Chat confirms payment; then place the ad on a match id.
       </p>
       {requests.length === 0 && (
         <p className="text-sm text-white/45">No ad inquiries yet.</p>

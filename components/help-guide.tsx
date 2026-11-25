@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
-  AD_GOLD_MINIMUM,
-  AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_COUNTRY_SCALE_THRESHOLD,
+  AD_GOLD_BASE_PER_MATCH,
+  AD_GOLD_MINIMUM_BASE,
+  AD_GOLD_MINIMUM_SCALED,
+  AD_GOLD_SCALED_PER_MATCH,
   AD_MATCH_REAL_SECONDS,
   AD_PAY_CONTACT,
-  AD_SECONDS_PER_GOLD,
-  adGoldForSeconds,
+  adPricingForCountryCount,
 } from "@/lib/ad-constants";
 import {
   DUAL_SOFT_FORMULA,
@@ -88,7 +90,8 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     title: "Match advertising",
     body: [
       "On a live match room, use Advertise to open a saved chat with an admin (separate from your player login).",
-      `Full match (${AD_MATCH_REAL_SECONDS}s idle clock): ${AD_GOLD_SUGGESTED_PER_MATCH}g → ${AD_SECONDS_PER_GOLD}s per 1 gold. Minimum booking ${AD_GOLD_MINIMUM}g. Example: 20s costs ${adGoldForSeconds(20)}g.`,
+      `Early cup (<${AD_COUNTRY_SCALE_THRESHOLD} nations): ${AD_GOLD_BASE_PER_MATCH}g / ${AD_MATCH_REAL_SECONDS}s match (1g/s). Min ${AD_GOLD_MINIMUM_BASE}g. 20s = ${adPricingForCountryCount(0).example20sGold}g.`,
+      `At ${AD_COUNTRY_SCALE_THRESHOLD}+ enlisted nations: ${AD_GOLD_SCALED_PER_MATCH}g / match (1.5g/s). Min ${AD_GOLD_MINIMUM_SCALED}g. 20s = ${adPricingForCountryCount(AD_COUNTRY_SCALE_THRESHOLD).example20sGold}g.`,
       `Payment contact: ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}. Final amount is confirmed in chat.`,
       "Approved ads appear on the left side of the match while it is live.",
     ],
