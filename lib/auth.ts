@@ -142,6 +142,22 @@ export async function loginPlayerByCode(code: string): Promise<PlayerRow> {
   if (!player) throw new Error("Wrong player code");
   if (!player.country) throw new Error("This account has no country yet");
 
+  return establishPlayerSession(player);
+}
+
+/** Sign in a known player id (secret invite claim). */
+export async function loginPlayerById(playerId: string): Promise<PlayerRow> {
+  const rows = await sql<PlayerRow>(
+    `select ${PLAYER_SELECT} from players where id = $1`,
+    [playerId],
+  );
+  const player = rows[0];
+  if (!player) throw new Error("Player not found");
+  if (!player.country) throw new Error("This account has no country yet");
+  return establishPlayerSession(player);
+}
+
+async function establishPlayerSession(player: PlayerRow): Promise<PlayerRow> {
   const token = sessionToken();
   await sql(
     `update players set session_token = $1, joined_team_at = coalesce(joined_team_at, now()) where id = $2`,
@@ -149,6 +165,16 @@ export async function loginPlayerByCode(code: string): Promise<PlayerRow> {
   );
   await setCookie(PLAYER_COOKIE, token);
   return { ...player, session_token: token };
+}
+
+export async function logoutPlayerSession() {
+  const player = await getPlayerSession();
+  if (player) {
+    await sql(`update players set session_token = null where id = $1`, [
+      player.id,
+    ]);
+  }
+  await clearCookie(PLAYER_COOKIE);
 }
 
 export async function getPresidentSession(): Promise<PresidentRow | null> {

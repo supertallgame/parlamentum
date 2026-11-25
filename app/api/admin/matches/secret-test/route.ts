@@ -3,13 +3,13 @@ import { requireAdmin } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id, inviteCode } from "@/lib/ids";
-import { kickoffTerminal } from "@/lib/match-runtime";
 import { DEFAULT_STATS } from "@/lib/stats";
 import { randomBytes } from "node:crypto";
 
 /**
  * Create a secret bot match for mechanic testing.
- * Hidden from the public board; accessible only via invite token URL.
+ * Stays scheduled until the tester presses Start on the invite page —
+ * so the clock does not run while they are offline.
  */
 export async function POST(req: Request) {
   try {
@@ -80,20 +80,11 @@ export async function POST(req: Request) {
 
   await sql(
     `insert into matches (
-       id, home_country, away_country, status, is_secret, invite_token
-     ) values ($1, $2, $3, 'scheduled', true, $4)`,
-    [matchId, home, away, inviteToken],
+       id, home_country, away_country, status, is_secret, invite_token,
+       tester_player_id, home_score, away_score, minute
+     ) values ($1, $2, $3, 'scheduled', true, $4, $5, 0, 0, 0)`,
+    [matchId, home, away, inviteToken, playerId],
   );
-
-  await kickoffTerminal(matchId, home, away, [
-    {
-      playerId,
-      username,
-      country: home,
-      side: "home",
-      stats: DEFAULT_STATS,
-    },
-  ]);
 
   return json({
     ok: true,
@@ -107,6 +98,6 @@ export async function POST(req: Request) {
       country: home,
       stats: DEFAULT_STATS,
     },
-    note: "Hidden from the public board. Bots auto-pick; you decide when your seat is tagged.",
+    note: "Hidden from the public board. Opening the link signs you in as the tester; press Start when ready. Clock stays at 0' until then.",
   });
 }

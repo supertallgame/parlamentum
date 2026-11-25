@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   MatchTerminal,
   type TerminalPublic,
@@ -24,43 +23,104 @@ type MatchView = {
 export function SecretWatch({ token }: { token: string }) {
   const [match, setMatch] = useState<MatchView | null>(null);
   const [error, setError] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [claiming, setClaiming] = useState(true);
+  const [startBusy, setStartBusy] = useState(false);
   const [playerName, setPlayerName] = useState<string | null>(null);
   const [choiceBusy, setChoiceBusy] = useState(false);
+  const leavingRef = useRef(false);
+  const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const loadMe = useCallback(async () => {
-    const res = await fetch("/api/player/me");
-    const data = await res.json().catch(() => null);
-    setPlayerName(data?.player?.username ?? null);
-  }, []);
-
-  const pull = useCallback(async () => {
-    const tick = await fetch(`/api/matches/secret/${token}`, {
-      method: "POST",
-    });
-    const res = tick.ok
-      ? tick
-      : await fetch(`/api/matches/secret/${token}`);
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      setError(data?.error || "Match not found");
-      setMatch(null);
-      return;
+  const leave = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    try {
+      void fetch(`/api/matches/secret/${token}/leave`, {
+        method: "POST",
+        keepalive: true,
+      });
+    } catch {
+      // ignore — page is closing
     }
-    setError("");
-    setMatch(data.match);
   }, [token]);
 
-  useEffect(() => {
-    void loadMe();
-  }, [loadMe]);
+  const pull = useCallback(
+    async (opts?: { advance?: boolean }) => {
+      const advance = opts?.advance ?? false;
+      const res = advance
+        ? await fetch(`/api/matches/secret/${token}`, { method: "POST" })
+        : await fetch(`/api/matches/secret/${token}`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || "Match not found");
+        setMatch(null);
+        return;
+      }
+      setError("");
+      setMatch(data.match);
+    },
+    [token],
+  );
 
+  // Auto-sign-in as the tester when the invite opens.
   useEffect(() => {
+    let cancelled = false;
+    // Cancel a pending leave from React Strict Mode remount / quick back-nav.
+    if (leaveTimerRef.current) {
+      clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+    leavingRef.current = false;
+
+    async function claim() {
+      setClaiming(true);
+      setError("");
+      try {
+        const res = await fetch(`/api/matches/secret/${token}/claim`, {
+          method: "POST",
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          if (!cancelled) {
+            setError(data?.error || "Could not join as tester");
+            setClaiming(false);
+          }
+          return;
+        }
+        if (cancelled) return;
+        setPlayerName(data.player?.username ?? null);
+        if (data.match) setMatch(data.match);
+        else await pull({ advance: false });
+      } finally {
+        if (!cancelled) setClaiming(false);
+      }
+    }
+    void claim();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, pull]);
+
+  // Sign out when leaving the page (navigate away, close tab, refresh).
+  useEffect(() => {
+    const onLeave = () => leave();
+    window.addEventListener("pagehide", onLeave);
+    window.addEventListener("beforeunload", onLeave);
+    return () => {
+      window.removeEventListener("pagehide", onLeave);
+      window.removeEventListener("beforeunload", onLeave);
+      // Debounce so Strict Mode remount does not wipe the session.
+      if (leaveTimerRef.current) clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = setTimeout(() => leave(), 500);
+    };
+  }, [leave]);
+
+  // Tick only while live.
+  useEffect(() => {
+    if (match?.status !== "live") return;
     let stop = false;
     async function loop() {
       if (stop) return;
-      await pull();
+      await pull({ advance: true });
     }
     loop();
     const t = setInterval(loop, 1500);
@@ -68,26 +128,24 @@ export function SecretWatch({ token }: { token: string }) {
       stop = true;
       clearInterval(t);
     };
-  }, [pull]);
+  }, [pull, match?.status]);
 
-  async function login() {
-    setBusy(true);
+  async function startMatch() {
+    setStartBusy(true);
+    setError("");
     try {
-      const res = await fetch("/api/player/login", {
+      const res = await fetch(`/api/matches/secret/${token}/start`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(data?.error || "Could not start match");
         return;
       }
-      setCode("");
-      await loadMe();
-      await pull();
+      if (data.match) setMatch(data.match);
+      else await pull({ advance: false });
     } finally {
-      setBusy(false);
+      setStartBusy(false);
     }
   }
 
@@ -99,11 +157,15 @@ export function SecretWatch({ token }: { token: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ choice }),
       });
-      await pull();
+      await pull({ advance: true });
     } finally {
       setChoiceBusy(false);
     }
   }
+
+  const waiting = match?.status === "scheduled";
+  const live = match?.status === "live";
+  const finished = match?.status === "finished";
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 py-10 sm:px-8">
@@ -116,8 +178,8 @@ export function SecretWatch({ token }: { token: string }) {
             Mechanic check
           </h1>
           <p className="mt-1 text-sm text-white/55">
-            Hidden from the public board. Bots auto-pick; you decide when your
-            seat is tagged.
+            Opening this link signs you in as the tester. Clock stays at 0&apos;
+            until you press Start. Leaving the page signs you out.
           </p>
         </div>
         <Button
@@ -129,44 +191,36 @@ export function SecretWatch({ token }: { token: string }) {
         </Button>
       </header>
 
-      {!playerName ? (
-        <div className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-4">
-          <p className="text-sm text-white/60">
-            Enter the tester player code to take decisions in the terminal.
-          </p>
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void login();
-            }}
-          >
-            <Input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Player code"
-              type="password"
-              className="max-w-xs bg-black/20"
-              maxLength={32}
-            />
-            <Button
-              type="submit"
-              disabled={busy || code.trim().length < 4}
-              className="bg-emerald-500 text-black hover:bg-emerald-400"
-            >
-              Sign in
-            </Button>
-          </form>
-        </div>
-      ) : (
+      {claiming && (
+        <p className="text-sm text-white/50">Signing you in as tester…</p>
+      )}
+
+      {!claiming && playerName && (
         <p className="text-sm text-emerald-300/90">
           Signed in as {playerName}
         </p>
       )}
 
+      {waiting && playerName && (
+        <div className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-950/20 p-5">
+          <p className="text-sm text-amber-100/90">
+            Match is ready and{" "}
+            <span className="font-medium text-amber-200">not started</span>.
+            The clock will not run until you kick off.
+          </p>
+          <Button
+            disabled={startBusy}
+            onClick={() => void startMatch()}
+            className="bg-emerald-500 px-6 text-black hover:bg-emerald-400"
+          >
+            {startBusy ? "Starting…" : "Start match"}
+          </Button>
+        </div>
+      )}
+
       {error && <p className="text-sm text-red-300">{error}</p>}
 
-      {match?.terminal ? (
+      {live && match?.terminal ? (
         <MatchTerminal
           matchId={match.id}
           home={match.home}
@@ -175,24 +229,21 @@ export function SecretWatch({ token }: { token: string }) {
           onChoose={sendChoice}
           busy={choiceBusy}
         />
-      ) : match ? (
+      ) : finished && match?.terminal ? (
+        <MatchTerminal
+          matchId={match.id}
+          home={match.home}
+          away={match.away}
+          terminal={match.terminal}
+          onChoose={sendChoice}
+          busy
+        />
+      ) : match && !waiting && !claiming ? (
         <p className="text-sm text-white/60">
           {match.home} {match.homeScore}–{match.awayScore} {match.away} ·{" "}
           {match.status} · {match.minute}&apos;
         </p>
-      ) : (
-        !error && <p className="text-sm text-white/50">Loading match…</p>
-      )}
-
-      {match && match.events?.length > 0 && (
-        <ul className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-4 text-sm text-white/75">
-          {match.events.slice(-20).map((e, i) => (
-            <li key={`${e.minute}-${i}`} className="border-l border-white/15 pl-3">
-              {e.body}
-            </li>
-          ))}
-        </ul>
-      )}
+      ) : null}
     </main>
   );
 }

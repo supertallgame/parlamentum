@@ -53,7 +53,8 @@ create table if not exists matches (
   terminal_state jsonb,
   created_at timestamptz not null default now(),
   is_secret boolean not null default false,
-  invite_token text unique
+  invite_token text unique,
+  tester_player_id text references players(id) on delete set null
 );
 
 create table if not exists match_events (
@@ -303,6 +304,20 @@ end $$;
 
 create index if not exists matches_invite_token_idx on matches(invite_token);
 create index if not exists matches_secret_idx on matches(is_secret);
+`,
+  },
+  {
+    name: "010_secret_tester.sql",
+    sql: `
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_name = 'matches' and column_name = 'tester_player_id'
+  ) then
+    alter table matches add column tester_player_id text references players(id) on delete set null;
+  end if;
+end $$;
 `,
   },
 ];
