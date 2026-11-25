@@ -154,24 +154,30 @@ export function HiddenChatRoom() {
         <p className="text-sm text-white/55">
           Enter your access code. This page is link-only.
         </p>
-        <Input
-          type="password"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Access code"
-          className="bg-black/30"
-          autoComplete="off"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void login();
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void login();
           }}
-        />
-        <Button
-          disabled={busy || code.trim().length < 1}
-          onClick={() => void login()}
-          className="bg-emerald-500 text-black hover:bg-emerald-400"
         >
-          Enter
-        </Button>
+          <Input
+            type="password"
+            name="access_code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Access code"
+            className="bg-black/30"
+            autoComplete="current-password"
+          />
+          <Button
+            type="submit"
+            disabled={busy || code.trim().length < 1}
+            className="bg-emerald-500 text-black hover:bg-emerald-400"
+          >
+            Enter
+          </Button>
+        </form>
         {error && <p className="text-sm text-red-300">{error}</p>}
       </main>
     );
