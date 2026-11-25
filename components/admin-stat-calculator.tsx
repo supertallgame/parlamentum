@@ -36,9 +36,10 @@ export function AdminStatCalculator({ onApply }: Props) {
           Parlamentum → Cup calculator
         </p>
         <p className="mt-1 text-sm text-white/60">
-          Paste a citizen&apos;s real Strength / Education / Economy. Values
-          above 99 still cap at 99 on the pitch. Apply fills the account form
-          below.
+          Paste a citizen&apos;s real Strength / Education / Economy. Singles
+          (PAS / DRI / PHY) map 1:1 then clamp. Duals (PAC / SHO / DEF) soft-map
+          each side then take a geometric mean — one inflated stat alone won&apos;t
+          hit 99. Apply fills the account form below.
         </p>
       </div>
 

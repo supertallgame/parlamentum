@@ -2,14 +2,19 @@
  * Map real Parlamentum player stats → Cup football attributes.
  *
  * Parlamentum Strength / Education / Economy are uncapped. Cup stats are
- * clamped to 1–99 (FIFA-style). Dual sources use a plain average.
+ * clamped to 1–99 (FIFA-style).
  *
- *   shooting  = education + economy
- *   passing   = economy
- *   dribbling = education
- *   defending = strength + economy
- *   physical  = strength
- *   pace      = strength + education
+ * Single sources (passing / dribbling / physical) map 1:1 then clamp.
+ * Dual sources (pace / shooting / defending) soft-map each input, then take
+ * the geometric mean — both sides must be strong; one huge stat can't carry
+ * you to 99 alone.
+ *
+ *   shooting  = education + economy   (dual)
+ *   passing   = economy               (single)
+ *   dribbling = education             (single)
+ *   defending = strength + economy    (dual)
+ *   physical  = strength              (single)
+ *   pace      = strength + education  (dual)
  */
 import {
   clampStat,
@@ -23,19 +28,32 @@ export type ParlamentumTriplet = {
   strength: number;
 };
 
+/** Soft-curve scale: ~70→51, ~100→63, ~150→77, ~200→86, ~300→94 → asymptote 99. */
+export const DUAL_SOFT_SCALE = 100;
+
 function num(value: unknown): number {
   const n = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(n) ? n : 0;
+  return Number.isFinite(n) ? Math.max(0, n) : 0;
 }
 
-function avg(...parts: number[]): number {
-  return parts.reduce((a, b) => a + b, 0) / parts.length;
+/** Soft-map an uncapped Parlamentum value toward 0–99. */
+export function softMapParlamentum(value: number): number {
+  return 99 * (1 - Math.exp(-num(value) / DUAL_SOFT_SCALE));
 }
 
-/** Single or blended Parlamentum value → Cup attribute (1–99). */
-export function toCupStat(...parts: number[]): number {
-  if (parts.length === 0) return clampStat(0);
-  return clampStat(avg(...parts.map(num)));
+/** Single source: round then clamp 1–99. */
+export function singleCupStat(value: number): number {
+  return clampStat(num(value));
+}
+
+/**
+ * Dual source: geometric mean of soft-mapped inputs, then clamp 1–99.
+ * sqrt(soft(A) * soft(B)) — balance matters more than raw max.
+ */
+export function dualCupStat(a: number, b: number): number {
+  const left = softMapParlamentum(a);
+  const right = softMapParlamentum(b);
+  return clampStat(Math.sqrt(left * right));
 }
 
 export function statsFromParlamentum(
@@ -46,12 +64,12 @@ export function statsFromParlamentum(
   const strength = num(input?.strength);
 
   const base = {
-    pace: toCupStat(strength, education),
-    shooting: toCupStat(education, economy),
-    passing: toCupStat(economy),
-    dribbling: toCupStat(education),
-    defending: toCupStat(strength, economy),
-    physical: toCupStat(strength),
+    pace: dualCupStat(strength, education),
+    shooting: dualCupStat(education, economy),
+    passing: singleCupStat(economy),
+    dribbling: singleCupStat(education),
+    defending: dualCupStat(strength, economy),
+    physical: singleCupStat(strength),
   };
 
   return { ...base, overall: computeOverall(base) };
@@ -67,13 +85,15 @@ export const PARLAMENTUM_FORMULAS: {
     key: "pace",
     label: "Pace",
     sources: "Strength + Education",
-    formula: "round((Strength + Education) / 2) → clamp 1–99",
+    formula:
+      "sqrt(soft(STR) × soft(EDU)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
   },
   {
     key: "shooting",
     label: "Shooting",
     sources: "Education + Economy",
-    formula: "round((Education + Economy) / 2) → clamp 1–99",
+    formula:
+      "sqrt(soft(EDU) × soft(ECO)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
   },
   {
     key: "passing",
@@ -91,7 +111,8 @@ export const PARLAMENTUM_FORMULAS: {
     key: "defending",
     label: "Defending",
     sources: "Strength + Economy",
-    formula: "round((Strength + Economy) / 2) → clamp 1–99",
+    formula:
+      "sqrt(soft(STR) × soft(ECO)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
   },
   {
     key: "physical",
