@@ -132,6 +132,13 @@ export function HomeCup() {
             variant="outline"
             className="border-white/20 bg-transparent text-white"
           >
+            <Link href="/credits">Credits</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
             <Link href="/president">President desk</Link>
           </Button>
           <Button

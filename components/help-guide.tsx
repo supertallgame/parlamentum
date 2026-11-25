@@ -114,13 +114,22 @@ export function HelpGuide() {
             and advertising.
           </p>
         </div>
-        <Button
-          asChild
-          variant="outline"
-          className="border-white/20 bg-transparent text-white"
-        >
-          <Link href="/">Home</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
+            <Link href="/">Home</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
+            <Link href="/credits">Credits</Link>
+          </Button>
+        </div>
       </header>
 
       <nav className="flex flex-wrap gap-2">
@@ -159,7 +168,14 @@ export function HelpGuide() {
       <p className="text-sm text-white/45">
         Need a country or player account? Message{" "}
         {AD_PAY_CONTACT.username} in {AD_PAY_CONTACT.region},{" "}
-        {AD_PAY_CONTACT.country} on Parlamentum.
+        {AD_PAY_CONTACT.country} on Parlamentum. See who built the Cup on{" "}
+        <Link
+          href="/credits"
+          className="text-emerald-300 underline-offset-4 hover:underline"
+        >
+          Credits
+        </Link>
+        .
       </p>
     </main>
   );
