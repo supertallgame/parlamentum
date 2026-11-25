@@ -162,6 +162,7 @@ export function HiddenChatRoom() {
           }}
         >
           <Input
+            id="hidden-chat-access-code"
             type="password"
             name="access_code"
             value={code}
@@ -271,14 +272,19 @@ export function HiddenChatRoom() {
             }}
           >
             <Input
+              id="hidden-chat-message"
+              name="message"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Message…"
               className="bg-black/30"
               maxLength={2000}
+              autoComplete="off"
             />
             <input
               ref={fileRef}
+              id="hidden-chat-media"
+              name="media"
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
               className="hidden"

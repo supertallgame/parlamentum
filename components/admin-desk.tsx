@@ -779,6 +779,8 @@ export function AdminDesk() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Input
+                      id={`president-username-${p.id}`}
+                      name={`president-username-${p.id}`}
                       value={draft.username}
                       disabled={locked}
                       onChange={(e) =>
@@ -790,8 +792,11 @@ export function AdminDesk() {
                       placeholder="President name"
                       className="h-9 max-w-[12rem] bg-black/20"
                       maxLength={32}
+                      autoComplete="off"
                     />
                     <SelectField
+                      id={`president-country-${p.id}`}
+                      name={`president-country-${p.id}`}
                       className="h-9 max-w-[16rem] bg-black/20"
                       value={draft.country}
                       disabled={locked}
