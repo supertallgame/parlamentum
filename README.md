@@ -13,7 +13,7 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
   - **Build-up** — A short pass / B long ball / C dribble / D safe recycle (base rates tuned by player stats vs enemy XI overall; success clamped ~15–92%).
   - **Shot** — A/B/C = left / middle / right; D = lay it off (also rolls under pressure).
   - **Keeper** — A/B/C dive L/M/R. If the dive **≠** the shot lane, it’s a goal.
-- **Player stats** (Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall): admins set custom values when creating an account (template defaults to **70**). Only admins edit later; presidents and players can view.
+- **Player stats** from real Parlamentum **Strength / Education / Economy** (admin calculator on `/admin`): Pace=(STR+EDU)/2, Shooting=(EDU+ECO)/2, Passing=ECO, Dribbling=EDU, Defending=(STR+ECO)/2, Physical=STR → clamp 1–99. Only admins edit; presidents and players can view.
 - Balance target: football scores (~0–3 a side), not basketball. Offline sim averages ~1.8 goals/match.
 
 ## What it does

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { PlayerStatsView } from "@/components/player-stats-view";
 import { AdminAdsPanel } from "@/components/admin-ads-panel";
+import { AdminStatCalculator } from "@/components/admin-stat-calculator";
 
 type PlayerAccount = {
   id: string;
@@ -1042,10 +1043,20 @@ export function AdminDesk() {
         </h2>
         <p className="text-sm text-white/55">
           Create or edit accounts with username, login code, country, nation
-          color, and custom stats (1–99). Overall is the average of the six
-          attributes. Country must match the president&apos;s country exactly
-          for the player to appear on that place list.
+          color, and custom stats (1–99). Use the calculator with real
+          Parlamentum Strength / Education / Economy, then create. Country must
+          match the president&apos;s country exactly for the player to appear on
+          that place list.
         </p>
+
+        <AdminStatCalculator
+          onApply={(stats) => {
+            setCreateStats(normalizeStats(stats));
+            setMsg(
+              `Calculator applied · OVR ${stats.overall} — finish username/code and create`,
+            );
+          }}
+        />
 
         <div className="grid gap-3 rounded-xl border border-white/10 bg-black/30 p-4 sm:grid-cols-2">
           <Input

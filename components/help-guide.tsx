@@ -10,6 +10,7 @@ import {
   AD_SECONDS_PER_GOLD,
   adGoldForSeconds,
 } from "@/lib/ad-constants";
+import { PARLAMENTUM_FORMULAS } from "@/lib/parlamentum-stats";
 
 const SECTIONS: { id: string; title: string; body: string[] }[] = [
   {
@@ -64,8 +65,11 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     id: "stats",
     title: "Player stats",
     body: [
-      "Attributes: Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall.",
-      "Admins set custom stats when creating a player account (and can edit later in /admin). Default template is 70 if left unchanged.",
+      "Attributes: Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall (average of the six).",
+      "Cup stats come from real Parlamentum Strength / Education / Economy. Admins use the calculator on /admin when creating an account (values above 99 cap at 99).",
+      ...PARLAMENTUM_FORMULAS.map(
+        (f) => `${f.label}: ${f.sources} → ${f.formula}`,
+      ),
       "Higher stats improve pass/dribble/recycle odds; a stronger enemy team pulls % down.",
     ],
   },
