@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  AD_GOLD_MINIMUM,
   AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_MATCH_REAL_SECONDS,
   AD_PAY_CONTACT,
+  AD_SECONDS_PER_GOLD,
+  adGoldForSeconds,
 } from "@/lib/ad-constants";
 
 type Ad = {
@@ -125,10 +129,18 @@ export function MatchAdsRail({ matchId, matchLive }: Props) {
           Sideline ads
         </p>
         <p className="mt-1 text-sm text-white/65">
-          Suggested{" "}
-          <span className="font-mono text-amber-200">{suggestedGold}g</span> per
-          live match. Chat is saved on its own — your player login stays signed
-          in.
+          <span className="font-mono text-amber-200">{suggestedGold}g</span> /
+          full {AD_MATCH_REAL_SECONDS}s match (
+          <span className="font-mono text-amber-200/90">
+            {AD_SECONDS_PER_GOLD}s
+          </span>{" "}
+          per 1g). Min{" "}
+          <span className="font-mono text-amber-200">{AD_GOLD_MINIMUM}g</span>
+          ; 20s ≈{" "}
+          <span className="font-mono text-amber-200">
+            {adGoldForSeconds(20)}g
+          </span>
+          . Chat is saved separately — your player login stays signed in.
         </p>
         {!chatOpen ? (
           <div className="mt-3 space-y-2">

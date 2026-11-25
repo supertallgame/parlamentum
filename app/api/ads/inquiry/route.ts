@@ -2,9 +2,24 @@ import { cookies } from "next/headers";
 import { err, json } from "@/lib/api";
 import {
   AD_COOKIE,
+  AD_GOLD_MINIMUM,
   AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_MATCH_REAL_SECONDS,
   AD_PAY_CONTACT,
+  AD_SECONDS_PER_GOLD,
+  adGoldForSeconds,
 } from "@/lib/ad-constants";
+
+function pricingPayload(suggestedGold = AD_GOLD_SUGGESTED_PER_MATCH) {
+  return {
+    suggestedGold,
+    matchSeconds: AD_MATCH_REAL_SECONDS,
+    secondsPerGold: AD_SECONDS_PER_GOLD,
+    minimumGold: AD_GOLD_MINIMUM,
+    example20sGold: adGoldForSeconds(20),
+    contact: AD_PAY_CONTACT,
+  };
+}
 import { COOKIE_MAX_AGE } from "@/lib/constants";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
@@ -29,10 +44,7 @@ export async function GET() {
     return json({
       inquiry: null,
       messages: [],
-      pricing: {
-        suggestedGold: AD_GOLD_SUGGESTED_PER_MATCH,
-        contact: AD_PAY_CONTACT,
-      },
+      pricing: pricingPayload(),
     });
   }
 
@@ -53,10 +65,7 @@ export async function GET() {
     return json({
       inquiry: null,
       messages: [],
-      pricing: {
-        suggestedGold: AD_GOLD_SUGGESTED_PER_MATCH,
-        contact: AD_PAY_CONTACT,
-      },
+      pricing: pricingPayload(),
     });
   }
 
@@ -75,10 +84,7 @@ export async function GET() {
   return json({
     inquiry,
     messages,
-    pricing: {
-      suggestedGold: inquiry.suggested_gold,
-      contact: AD_PAY_CONTACT,
-    },
+    pricing: pricingPayload(inquiry.suggested_gold),
   });
 }
 
@@ -134,7 +140,7 @@ export async function POST(req: Request) {
     [
       id("adm"),
       inquiryId,
-      `Thanks for your interest. Suggested rate is ${AD_GOLD_SUGGESTED_PER_MATCH}g Parlamentum gold per live match banner. An admin will confirm where to pay (usually message ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}).`,
+      `Thanks for your interest. Rate: ${AD_GOLD_SUGGESTED_PER_MATCH}g for a full ${AD_MATCH_REAL_SECONDS}s match (${AD_SECONDS_PER_GOLD}s per 1g). Minimum ${AD_GOLD_MINIMUM}g. Example: 20s ≈ ${adGoldForSeconds(20)}g. An admin will confirm where to pay (usually message ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}).`,
     ],
   );
 
@@ -143,9 +149,6 @@ export async function POST(req: Request) {
   return json({
     ok: true,
     inquiryId,
-    pricing: {
-      suggestedGold: AD_GOLD_SUGGESTED_PER_MATCH,
-      contact: AD_PAY_CONTACT,
-    },
+    pricing: pricingPayload(),
   });
 }

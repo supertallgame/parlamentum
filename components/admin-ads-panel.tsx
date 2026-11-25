@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AD_GOLD_SUGGESTED_PER_MATCH } from "@/lib/ad-constants";
+import {
+  AD_GOLD_MINIMUM,
+  AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_MATCH_REAL_SECONDS,
+  AD_SECONDS_PER_GOLD,
+  adGoldForSeconds,
+} from "@/lib/ad-constants";
 
 type Inquiry = {
   id: string;
@@ -116,9 +122,10 @@ export function AdminAdsPanel() {
         Match advertising
       </h2>
       <p className="text-sm text-white/55">
-        Suggested rate {AD_GOLD_SUGGESTED_PER_MATCH}g per live match banner.
-        Chat tells sponsors where to pay; after payment, place the ad on a match
-        id. Pay-to-win stat bonuses are retired — only you edit stats.
+        Rate {AD_GOLD_SUGGESTED_PER_MATCH}g / {AD_MATCH_REAL_SECONDS}s match (
+        {AD_SECONDS_PER_GOLD}s per 1g). Minimum {AD_GOLD_MINIMUM}g; 20s ≈{" "}
+        {adGoldForSeconds(20)}g. Chat tells sponsors where to pay; after
+        payment, place the ad on a match id.
       </p>
       {requests.length === 0 && (
         <p className="text-sm text-white/45">No ad inquiries yet.</p>

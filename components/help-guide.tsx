@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { AD_GOLD_SUGGESTED_PER_MATCH, AD_PAY_CONTACT } from "@/lib/ad-constants";
+import {
+  AD_GOLD_MINIMUM,
+  AD_GOLD_SUGGESTED_PER_MATCH,
+  AD_MATCH_REAL_SECONDS,
+  AD_PAY_CONTACT,
+  AD_SECONDS_PER_GOLD,
+  adGoldForSeconds,
+} from "@/lib/ad-constants";
 
 const SECTIONS: { id: string; title: string; body: string[] }[] = [
   {
@@ -75,8 +82,8 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     title: "Match advertising",
     body: [
       "On a live match room, use Advertise to open a saved chat with an admin (separate from your player login).",
-      `Suggested rate: ${AD_GOLD_SUGGESTED_PER_MATCH}g Parlamentum gold per live match banner — final price is confirmed in chat.`,
-      `Payment contact: ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}.`,
+      `Full match (${AD_MATCH_REAL_SECONDS}s idle clock): ${AD_GOLD_SUGGESTED_PER_MATCH}g → ${AD_SECONDS_PER_GOLD}s per 1 gold. Minimum booking ${AD_GOLD_MINIMUM}g. Example: 20s costs ${adGoldForSeconds(20)}g.`,
+      `Payment contact: ${AD_PAY_CONTACT.username} in ${AD_PAY_CONTACT.region}, ${AD_PAY_CONTACT.country}. Final amount is confirmed in chat.`,
       "Approved ads appear on the left side of the match while it is live.",
     ],
   },
