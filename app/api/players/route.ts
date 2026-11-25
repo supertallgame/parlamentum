@@ -1,6 +1,7 @@
 import { json } from "@/lib/api";
 import { goldTowardPlayer } from "@/lib/bonus";
 import { sql } from "@/lib/db";
+import { isSecretCountry, SECRET_AWAY, SECRET_HOME } from "@/lib/secret-fixture";
 
 /** Public directory of cup players (stats visible, no codes). */
 export async function GET() {
@@ -26,11 +27,30 @@ export async function GET() {
             coalesce(stat_defending, 70) as stat_defending,
             coalesce(stat_physical, 70) as stat_physical
      from players
+     where coalesce(country, '') not in ($1, $2)
      order by country nulls last, username`,
+    [SECRET_HOME, SECRET_AWAY],
   );
+
+  // Enlisted nations from accepted presidents — even with 0 players.
+  const nations = await sql<{ country: string }>(
+    `select distinct country from presidents
+     where country is not null and trim(country) <> ''
+     order by country`,
+  );
+
+  const countrySet = new Set<string>();
+  for (const n of nations) {
+    if (!isSecretCountry(n.country)) countrySet.add(n.country);
+  }
+  for (const p of players) {
+    if (p.country && !isSecretCountry(p.country)) countrySet.add(p.country);
+  }
+  const countries = [...countrySet].sort((a, b) => a.localeCompare(b));
 
   const out = [];
   for (const p of players) {
+    if (isSecretCountry(p.country)) continue;
     const gold = await goldTowardPlayer(p.id);
     out.push({
       id: p.id,
@@ -55,5 +75,5 @@ export async function GET() {
     });
   }
 
-  return json({ players: out });
+  return json({ players: out, countries });
 }

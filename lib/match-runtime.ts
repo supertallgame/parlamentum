@@ -129,6 +129,13 @@ export async function kickoffTerminal(
     side: "home" | "away";
     stats?: PlayerStats;
   }[],
+  opts?: {
+    /**
+     * SECRET TEST ONLY — one player drives every seat as tester1… with Home/Away tags.
+     * Never pass this for real cup matches.
+     */
+    testControlAll?: { playerId: string; stats: PlayerStats } | null;
+  },
 ) {
   const roster = {
     home: await rosterMap(home),
@@ -144,8 +151,10 @@ export async function kickoffTerminal(
     home,
     away,
     humans: withStats,
-    roster,
+    roster: opts?.testControlAll ? undefined : roster,
     statsLookup,
+    // Stats are snapshotted onto each seat here — mid-match upgrades do not apply.
+    testControlAll: opts?.testControlAll ?? null,
   });
   await sql(
     `update matches set status = 'live', started_at = now(), ended_at = null,

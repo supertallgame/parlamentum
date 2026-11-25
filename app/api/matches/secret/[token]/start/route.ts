@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ token: string }> };
 
 /**
  * Kick off a secret test match. Clock starts only when the signed-in tester
- * presses Start — never on invite creation.
+ * presses Start. TEST ONLY: that account controls every seat as tester1… .
  */
 export async function POST(req: Request, ctx: Ctx) {
   try {
@@ -72,21 +72,21 @@ export async function POST(req: Request, ctx: Ctx) {
     ? statsFromDbRow(statsRows[0])
     : DEFAULT_STATS;
 
-  // Put the tester on the home side for the secret fixture.
   await sql(`update players set country = $1 where id = $2`, [
     row.home_country,
     player.id,
   ]);
 
-  await kickoffTerminal(row.id, row.home_country, row.away_country, [
+  // Secret mechanic check only — not used for real cup kickoffs.
+  await kickoffTerminal(
+    row.id,
+    row.home_country,
+    row.away_country,
+    [],
     {
-      playerId: player.id,
-      username: player.username,
-      country: row.home_country,
-      side: "home",
-      stats,
+      testControlAll: { playerId: player.id, stats },
     },
-  ]);
+  );
 
   const match = await getMatchByInviteToken(token, {
     playerId: player.id,

@@ -36,6 +36,7 @@ type Step = "list" | "info" | "chat";
 
 export function PlayersPublic() {
   const [players, setPlayers] = useState<PublicPlayer[]>([]);
+  const [nations, setNations] = useState<string[]>([]);
   const [me, setMe] = useState<Me>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,12 +56,12 @@ export function PlayersPublic() {
   const [ovrMin, setOvrMin] = useState("");
 
   const countries = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(nations);
     for (const p of players) {
       if (p.country) set.add(p.country);
     }
     return [...set].sort((a, b) => a.localeCompare(b));
-  }, [players]);
+  }, [players, nations]);
 
   const filteredPlayers = useMemo(() => {
     const q = nameQuery.trim().toLowerCase();
@@ -95,7 +96,10 @@ export function PlayersPublic() {
   const loadPlayers = useCallback(async () => {
     const res = await fetch("/api/players");
     const data = await res.json();
-    if (res.ok) setPlayers(data.players || []);
+    if (res.ok) {
+      setPlayers(data.players || []);
+      setNations(data.countries || []);
+    }
   }, []);
 
   const loadMe = useCallback(async () => {

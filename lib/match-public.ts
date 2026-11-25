@@ -148,3 +148,33 @@ export async function getMatchByInviteToken(
   );
   return pub ?? null;
 }
+
+/** Load one non-secret match by id for the focused match room. */
+export async function getMatchById(
+  matchId: string,
+  opts: { playerId?: string | null; advance?: boolean } = {},
+): Promise<MatchPublic | null> {
+  const matches = await sql<{
+    id: string;
+    home_country: string;
+    away_country: string;
+    status: string;
+    home_score: number;
+    away_score: number;
+    minute: number;
+    terminal_state: TerminalState | null;
+  }>(
+    `select id, home_country, away_country, status, home_score, away_score, minute, terminal_state
+     from matches
+     where id = $1 and coalesce(is_secret, false) = false
+     limit 1`,
+    [matchId],
+  );
+  if (!matches[0]) return null;
+  const [pub] = await rowsToPublic(
+    matches,
+    opts.playerId ?? null,
+    !!opts.advance,
+  );
+  return pub ?? null;
+}

@@ -154,14 +154,15 @@ export function HomeCup() {
             </p>
           )}
           {live.map((m) => (
-            <article
+            <Link
               key={m.id}
-              className="rounded-xl border border-emerald-400/25 bg-black/35 p-4"
+              href={`/match/${m.id}`}
+              className="block rounded-xl border border-emerald-400/25 bg-black/35 p-4 transition hover:border-emerald-300/50 hover:bg-black/45"
             >
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <p className="text-xs uppercase tracking-wider text-emerald-300">
-                    Live · {m.minute}&apos;
+                    Live · {m.minute}&apos; · open room
                   </p>
                   <h3 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
                     {m.home} {m.homeScore}–{m.awayScore} {m.away}
@@ -183,7 +184,7 @@ export function HomeCup() {
                     </li>
                   ))}
               </ul>
-            </article>
+            </Link>
           ))}
 
           {other.length > 0 && (
@@ -192,10 +193,14 @@ export function HomeCup() {
                 Board
               </h3>
               {other.map((m) => (
-                <p key={m.id} className="text-sm text-white/65">
+                <Link
+                  key={m.id}
+                  href={`/match/${m.id}`}
+                  className="block text-sm text-white/65 hover:text-emerald-200"
+                >
                   <span className="uppercase text-white/40">{m.status}</span>{" "}
                   {m.home} {m.homeScore}–{m.awayScore} {m.away}
-                </p>
+                </Link>
               ))}
             </div>
           )}

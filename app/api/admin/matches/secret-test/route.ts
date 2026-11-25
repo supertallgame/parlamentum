@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id, inviteCode } from "@/lib/ids";
+import { SECRET_AWAY, SECRET_HOME } from "@/lib/secret-fixture";
 import { DEFAULT_STATS } from "@/lib/stats";
 import { randomBytes } from "node:crypto";
 
@@ -27,8 +28,8 @@ export async function POST(req: Request) {
   };
 
   const username = (body.username || "CupTester").trim().slice(0, 32);
-  const home = "Secret Home";
-  const away = "Secret Away";
+  const home = SECRET_HOME;
+  const away = SECRET_AWAY;
 
   // Ensure / reset a dedicated tester player at OVR 70 on every attribute
   let players = await sql<{

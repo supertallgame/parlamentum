@@ -14,13 +14,32 @@ export type TerminalPublic = {
     kind: "build" | "shot" | "save";
     side: "home" | "away";
     position: string;
+    role?: string;
     actor: string;
+    actorLabel?: string;
     options: { key: string; label: string }[];
     secondsLeft: number;
     youDecide: boolean;
   };
   log: { minute: number; body: string }[];
   finished: boolean;
+  lineup?: {
+    home: {
+      position: string;
+      role: string;
+      username: string;
+      side: "home" | "away";
+      label: string;
+    }[];
+    away: {
+      position: string;
+      role: string;
+      username: string;
+      side: "home" | "away";
+      label: string;
+    }[];
+  };
+  testPuppet?: boolean;
 };
 
 type Props = {
@@ -41,6 +60,11 @@ export function MatchTerminal({
   busy,
 }: Props) {
   const pending = terminal.pending;
+  const actorText =
+    pending?.actorLabel ||
+    (pending
+      ? `${pending.role || pending.position} ${pending.actor}`
+      : "");
 
   return (
     <article className="overflow-hidden rounded-xl border border-emerald-400/30 bg-[#06140f]">
@@ -48,6 +72,7 @@ export function MatchTerminal({
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-400/80">
             Match terminal
+            {terminal.testPuppet ? " · secret test" : ""}
           </p>
           <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg text-emerald-50">
             {home}{" "}
@@ -83,10 +108,10 @@ export function MatchTerminal({
               : pending.kind === "shot"
                 ? "Shot chance"
                 : "On the ball"}{" "}
-            · {pending.position} · {pending.secondsLeft}s
+            · {pending.secondsLeft}s
           </p>
           <p className="mt-1 text-sm text-white">
-            <span className="font-medium text-emerald-300">{pending.actor}</span>
+            <span className="font-medium text-emerald-300">{actorText}</span>
             {pending.youDecide ? " — your call" : " is deciding"}
           </p>
           {pending.youDecide && (

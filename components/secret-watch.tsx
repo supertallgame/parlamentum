@@ -179,7 +179,8 @@ export function SecretWatch({ token }: { token: string }) {
           </h1>
           <p className="mt-1 text-sm text-white/55">
             Opening this link signs you in as the tester. Clock stays at 0&apos;
-            until you press Start. Leaving the page signs you out.
+            until you press Start. You control every seat as tester1… with
+            Home/Away tags (secret test only). Leaving signs you out.
           </p>
         </div>
         <Button

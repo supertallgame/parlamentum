@@ -2,6 +2,8 @@
 
 import {
   FIELD_POSITIONS,
+  positionRole,
+  seatDisplayName,
   type FieldPosition,
 } from "@/lib/positions";
 import {
@@ -72,6 +74,19 @@ export type TerminalState = {
   clockPauseMs: number;
   /** Wall time when the current human decision pause began. */
   pauseStartedAtMs: number | null;
+  /**
+   * SECRET TEST ONLY — one player drives every seat. Never set for real cups.
+   * When set, that playerId may choose for any pending seat.
+   */
+  testPuppetPlayerId?: string | null;
+};
+
+export type PublicLineupSeat = {
+  position: Position;
+  role: string;
+  username: string;
+  side: Side;
+  label: string;
 };
 
 export type PublicTerminal = {
@@ -86,14 +101,45 @@ export type PublicTerminal = {
     kind: PendingEvent["kind"];
     side: Side;
     position: Position;
+    role: string;
     actor: string;
+    /** e.g. "CM tester3 · Home" */
+    actorLabel: string;
     options: { key: ChoiceKey; label: string }[];
     secondsLeft: number;
     youDecide: boolean;
   };
   log: { minute: number; body: string }[];
   finished: boolean;
+  lineup: { home: PublicLineupSeat[]; away: PublicLineupSeat[] };
+  /** True only for secret mechanic-check fixtures. */
+  testPuppet: boolean;
 };
+
+function sideTag(side: Side): string {
+  return side === "home" ? "Home" : "Away";
+}
+
+function actorLabel(side: Side, pos: Position, username: string): string {
+  return `${seatDisplayName(pos, username)} · ${sideTag(side)}`;
+}
+
+function publicLineupFromState(
+  state: TerminalState,
+): PublicTerminal["lineup"] {
+  const mapSide = (side: Side): PublicLineupSeat[] =>
+    POSITIONS.map((position) => {
+      const seat = state.lineup[side][position];
+      return {
+        position,
+        role: positionRole(position),
+        username: seat.username,
+        side,
+        label: actorLabel(side, position, seat.username),
+      };
+    });
+  return { home: mapSide("home"), away: mapSide("away") };
+}
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -129,6 +175,7 @@ export function normalizeTerminalState(state: TerminalState): TerminalState {
     ...state,
     clockPauseMs: state.clockPauseMs ?? 0,
     pauseStartedAtMs: state.pauseStartedAtMs ?? null,
+    testPuppetPlayerId: state.testPuppetPlayerId ?? null,
   };
 }
 
@@ -320,6 +367,34 @@ function laneLabel(lane: ShotLane) {
   return lane === "L" ? "LEFT" : lane === "M" ? "MIDDLE" : "RIGHT";
 }
 
+/**
+ * SECRET TEST ONLY. Puts tester1…tester11 on each side, all driven by one
+ * playerId. Real cup kickoffs must never pass testControlAll.
+ */
+export function applySecretTestPuppet(
+  lineup: TerminalState["lineup"],
+  playerId: string,
+  stats: PlayerStats,
+): TerminalState["lineup"] {
+  const next = {
+    home: { ...lineup.home },
+    away: { ...lineup.away },
+  };
+  for (const side of ["home", "away"] as Side[]) {
+    let n = 1;
+    for (const pos of POSITIONS) {
+      next[side][pos] = {
+        kind: "human",
+        playerId,
+        username: `tester${n}`,
+        stats: { ...stats },
+      };
+      n += 1;
+    }
+  }
+  return next;
+}
+
 export function createTerminalState(opts: {
   matchId: string;
   home: string;
@@ -338,16 +413,21 @@ export function createTerminalState(opts: {
   };
   statsLookup?: StatsLookup;
   nowMs?: number;
+  /**
+   * SECRET TEST ONLY — one account drives every seat as tester1… with side tags.
+   * Omit for normal matches (bots / real players).
+   */
+  testControlAll?: { playerId: string; stats: PlayerStats } | null;
 }): TerminalState {
   const now = opts.nowMs ?? Date.now();
   const rng = mulberry32(hashSeed(opts.matchId + ":kick"));
-  const lineup = defaultLineup(
+  let lineup = defaultLineup(
     opts.home,
     opts.away,
     opts.humans,
     opts.statsLookup,
   );
-  if (opts.roster) {
+  if (opts.roster && !opts.testControlAll) {
     for (const side of ["home", "away"] as Side[]) {
       const map = opts.roster[side];
       for (const pos of POSITIONS) {
@@ -364,6 +444,15 @@ export function createTerminalState(opts: {
       }
     }
   }
+  let testPuppetPlayerId: string | null = null;
+  if (opts.testControlAll) {
+    lineup = applySecretTestPuppet(
+      lineup,
+      opts.testControlAll.playerId,
+      opts.testControlAll.stats,
+    );
+    testPuppetPlayerId = opts.testControlAll.playerId;
+  }
   const power = teamPowerFromLineup(lineup);
   return {
     version: 1,
@@ -376,10 +465,13 @@ export function createTerminalState(opts: {
     scheduleIndex: 0,
     clockPauseMs: 0,
     pauseStartedAtMs: null,
+    testPuppetPlayerId,
     log: [
       {
         minute: 0,
-        body: `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`,
+        body: opts.testControlAll
+          ? `Kickoff — ${opts.home} vs ${opts.away}. SECRET TEST: you control every seat (tester1… · Home/Away). Idle 2s=1'; 10s to choose.`
+          : `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`,
       },
     ],
   };
@@ -439,7 +531,7 @@ function spawnEvent(
         ...state.log,
         {
           minute,
-          body: `${minute}' CHANCE — ${seat.username} (${pos}) has the ball in the box. A/B/C shoot · D pass it off.`,
+          body: `${minute}' CHANCE — ${actorLabel(side, pos, seat.username)} has the ball in the box. A/B/C shoot · D pass it off.`,
         },
       ],
     };
@@ -463,7 +555,7 @@ function spawnEvent(
       ...state.log,
       {
         minute,
-        body: `${minute}' ${seat.username} (${pos}) on the ball — choose A/B/C/D.`,
+        body: `${minute}' ${actorLabel(side, pos, seat.username)} on the ball — choose A/B/C/D.`,
       },
     ],
   };
@@ -503,10 +595,11 @@ function applyNoAction(
   const pending = state.pending!;
   const seat = actorSeat(state, pending.side, pending.position);
   const minute = pending.minute;
+  const who = actorLabel(pending.side, pending.position, seat.username);
   const body =
     pending.kind === "shot"
-      ? `${minute}' ${seat.username} takes no shot — chance wasted.`
-      : `${minute}' ${seat.username} takes no action — play continues.`;
+      ? `${minute}' ${who} takes no shot — chance wasted.`
+      : `${minute}' ${who} takes no action — play continues.`;
   const log = [{ minute, body }];
   return {
     state: {
@@ -543,9 +636,10 @@ function applyChoice(
   const team = pending.side === "home" ? homeName : awayName;
   const other: Side = pending.side === "home" ? "away" : "home";
 
+  const who = actorLabel(pending.side, pending.position, seat.username);
   log.push({
     minute,
-    body: `${minute}' ${seat.username} picks ${choice} — ${opt.label}.`,
+    body: `${minute}' ${who} picks ${choice} — ${opt.label}.`,
   });
 
   const enemyOverall = resolveTeamPower(state, other);
@@ -581,7 +675,7 @@ function applyChoice(
       if (ok) {
         log.push({
           minute,
-          body: `${minute}' ${seat.username} lays it off (${pct}%) — chance gone.`,
+          body: `${minute}' ${who} lays it off (${pct}%) — chance gone.`,
         });
         next = { ...next, possession: pending.side };
       } else {
@@ -607,7 +701,7 @@ function applyChoice(
       };
       log.push({
         minute,
-        body: `${minute}' SHOT ${laneLabel(lane)} from ${seat.username}! ${gk.username} must dive.`,
+        body: `${minute}' SHOT ${laneLabel(lane)} from ${who}! ${actorLabel(other, "GK", gk.username)} must dive.`,
       });
       // Keep the clock frozen until the keeper also acts (or times out).
       next = { ...next, pending: savePending };
@@ -808,6 +902,17 @@ export function advanceTerminal(opts: {
   };
 }
 
+function canControlSeat(
+  state: TerminalState,
+  seat: Seat,
+  playerId: string | null | undefined,
+): boolean {
+  if (!playerId || seat.kind !== "human") return false;
+  if (seat.playerId === playerId) return true;
+  // Secret-test puppet only — never used for normal cup matches.
+  return !!state.testPuppetPlayerId && state.testPuppetPlayerId === playerId;
+}
+
 export function submitChoice(opts: {
   matchId: string;
   home: string;
@@ -824,7 +929,7 @@ export function submitChoice(opts: {
   const pending = state.pending;
   if (!pending) return { error: "No decision pending" };
   const seat = actorSeat(state, pending.side, pending.position);
-  if (seat.kind !== "human" || seat.playerId !== opts.playerId) {
+  if (!canControlSeat(state, seat, opts.playerId)) {
     return { error: "Not your decision" };
   }
   if (!pending.options.some((o) => o.key === opts.choice)) {
@@ -865,7 +970,9 @@ export function toPublicTerminal(opts: {
       kind: pending.kind,
       side: pending.side,
       position: pending.position,
+      role: positionRole(pending.position),
       actor: seat.username,
+      actorLabel: actorLabel(pending.side, pending.position, seat.username),
       options: pending.options.map((o) => {
         const rate = optionSuccessRate(o, seat, enemyOverall);
         return {
@@ -875,11 +982,7 @@ export function toPublicTerminal(opts: {
         };
       }),
       secondsLeft: Math.max(0, Math.ceil((pending.deadlineMs - now) / 1000)),
-      youDecide: !!(
-        opts.playerId &&
-        seat.kind === "human" &&
-        seat.playerId === opts.playerId
-      ),
+      youDecide: canControlSeat(state, seat, opts.playerId),
     };
   }
   return {
@@ -891,6 +994,8 @@ export function toPublicTerminal(opts: {
     pending: publicPending,
     log: state.log.slice(-40),
     finished: minute >= 90 && !pending,
+    lineup: publicLineupFromState(state),
+    testPuppet: !!state.testPuppetPlayerId,
   };
 }
 
