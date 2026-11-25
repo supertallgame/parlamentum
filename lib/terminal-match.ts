@@ -85,6 +85,8 @@ export type TerminalState = {
    */
   privateHomeAdminId?: string | null;
   privateAwayPlayerId?: string | null;
+  /** When set, that admin decides for BOTH sides (solo self-test in one tab). */
+  privateSoloAdminId?: string | null;
 };
 
 export type PublicLineupSeat = {
@@ -184,6 +186,7 @@ export function normalizeTerminalState(state: TerminalState): TerminalState {
     testPuppetPlayerId: state.testPuppetPlayerId ?? null,
     privateHomeAdminId: state.privateHomeAdminId ?? null,
     privateAwayPlayerId: state.privateAwayPlayerId ?? null,
+    privateSoloAdminId: state.privateSoloAdminId ?? null,
   };
 }
 
@@ -406,10 +409,11 @@ export function applySecretTestPuppet(
 /**
  * PRIVATE 1v1 ONLY. Admin drives Home tester1…11; challenger drives Away.
  * All seats snapshotted at the given stats (usually 70 flat).
+ * Pass awayPlayerId=null for solo admin self-test (both sides).
  */
 export function applyPrivateDualControl(
   lineup: TerminalState["lineup"],
-  awayPlayerId: string,
+  awayPlayerId: string | null,
   stats: PlayerStats,
 ): TerminalState["lineup"] {
   const next = {
@@ -464,8 +468,10 @@ export function createTerminalState(opts: {
    */
   privateDual?: {
     homeAdminId: string;
-    awayPlayerId: string;
+    awayPlayerId: string | null;
     stats: PlayerStats;
+    /** Admin controls Home and Away in one tab. */
+    solo?: boolean;
   } | null;
 }): TerminalState {
   const now = opts.nowMs ?? Date.now();
@@ -496,6 +502,7 @@ export function createTerminalState(opts: {
   let testPuppetPlayerId: string | null = null;
   let privateHomeAdminId: string | null = null;
   let privateAwayPlayerId: string | null = null;
+  let privateSoloAdminId: string | null = null;
   if (opts.testControlAll) {
     lineup = applySecretTestPuppet(
       lineup,
@@ -506,18 +513,25 @@ export function createTerminalState(opts: {
   } else if (opts.privateDual) {
     lineup = applyPrivateDualControl(
       lineup,
-      opts.privateDual.awayPlayerId,
+      opts.privateDual.solo ? null : opts.privateDual.awayPlayerId,
       opts.privateDual.stats,
     );
     privateHomeAdminId = opts.privateDual.homeAdminId;
-    privateAwayPlayerId = opts.privateDual.awayPlayerId;
+    privateAwayPlayerId = opts.privateDual.solo
+      ? null
+      : opts.privateDual.awayPlayerId;
+    if (opts.privateDual.solo) {
+      privateSoloAdminId = opts.privateDual.homeAdminId;
+    }
   }
   const power = teamPowerFromLineup(lineup);
-  const kickBody = opts.privateDual
-    ? `Kickoff — ${opts.home} vs ${opts.away}. PRIVATE 1v1: admin controls Home tester1…11, challenger controls Away. Flat 70 OVR.`
-    : opts.testControlAll
-      ? `Kickoff — ${opts.home} vs ${opts.away}. SECRET TEST: you control every seat (tester1… · Home/Away). Idle 2s=1'; 10s to choose.`
-      : `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`;
+  const kickBody = opts.privateDual?.solo
+    ? `Kickoff — ${opts.home} vs ${opts.away}. SOLO TEST: you control BOTH sides (tester1… · Home/Away). Flat 70 OVR.`
+    : opts.privateDual
+      ? `Kickoff — ${opts.home} vs ${opts.away}. PRIVATE 1v1: admin controls Home tester1…11, challenger controls Away. Flat 70 OVR.`
+      : opts.testControlAll
+        ? `Kickoff — ${opts.home} vs ${opts.away}. SECRET TEST: you control every seat (tester1… · Home/Away). Idle 2s=1'; 10s to choose.`
+        : `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`;
   return {
     version: 1,
     startedAtMs: now,
@@ -532,6 +546,7 @@ export function createTerminalState(opts: {
     testPuppetPlayerId,
     privateHomeAdminId,
     privateAwayPlayerId,
+    privateSoloAdminId,
     log: [{ minute: 0, body: kickBody }],
   };
 }
@@ -968,6 +983,14 @@ function canControlSeat(
   opts: { playerId?: string | null; adminId?: string | null },
 ): boolean {
   if (seat.kind !== "human") return false;
+  // Solo private self-test: one admin tab drives every seat on both sides.
+  if (
+    state.privateSoloAdminId &&
+    opts.adminId &&
+    opts.adminId === state.privateSoloAdminId
+  ) {
+    return true;
+  }
   // Private 1v1: admin = Home XI, player = Away XI.
   if (
     state.privateHomeAdminId &&

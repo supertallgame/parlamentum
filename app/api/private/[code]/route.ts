@@ -150,6 +150,28 @@ export async function POST(req: Request, ctx: Ctx) {
     } else {
       return err("Join the lobby first", 403);
     }
+  } else if (action === "solo") {
+    // One-tab self-test: admin drives Home and Away.
+    if (!admin) return err("Admin sign-in required for solo", 401);
+    if (row.status !== "scheduled") {
+      return err("Match already started", 409);
+    }
+    if (row.home_admin_id && row.home_admin_id !== admin.id) {
+      return err("Another admin owns this lobby", 403);
+    }
+    await sql(
+      `update matches set home_admin_id = $1, home_ready = true, away_ready = true
+       where id = $2`,
+      [admin.id, row.id],
+    );
+    await kickoffTerminal(row.id, row.home_country, row.away_country, [], {
+      privateDual: {
+        homeAdminId: admin.id,
+        awayPlayerId: null,
+        stats: DEFAULT_STATS,
+        solo: true,
+      },
+    });
   } else if (action === "tick") {
     // fall through to return advanced match
   } else {

@@ -135,11 +135,12 @@ export async function kickoffTerminal(
      * Never pass this for real cup matches.
      */
     testControlAll?: { playerId: string; stats: PlayerStats } | null;
-    /** PRIVATE 1v1 ONLY — admin Home vs player Away. */
+    /** PRIVATE 1v1 ONLY — admin Home vs player Away (or solo admin both). */
     privateDual?: {
       homeAdminId: string;
-      awayPlayerId: string;
+      awayPlayerId: string | null;
       stats: PlayerStats;
+      solo?: boolean;
     } | null;
   },
 ) {

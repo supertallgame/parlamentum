@@ -209,6 +209,28 @@ export function PrivateLobby() {
     }
   }
 
+  async function startSolo() {
+    if (!code) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/private/${code}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "solo" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || "Could not start solo");
+        return;
+      }
+      setLobby(data.lobby);
+      setMatch(data.match);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function sendChoice(matchId: string, choice: string) {
     setChoiceBusy(true);
     try {
@@ -374,15 +396,26 @@ export function PrivateLobby() {
             {lobby.awayReady ? "yes" : "no"}
             {!lobby.hasAway ? " · waiting for challenger" : ""}
           </p>
-          {(lobby.role === "home" || lobby.role === "away") && (
-            <Button
-              disabled={busy}
-              onClick={() => void toggleReady()}
-              className="bg-emerald-500 text-black hover:bg-emerald-400"
-            >
-              {lobby.youReady ? "Unready" : "Ready"}
-            </Button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {(lobby.role === "home" || lobby.role === "away") && (
+              <Button
+                disabled={busy}
+                onClick={() => void toggleReady()}
+                className="bg-emerald-500 text-black hover:bg-emerald-400"
+              >
+                {lobby.youReady ? "Unready" : "Ready"}
+              </Button>
+            )}
+            {session.admin && lobby.role === "home" && (
+              <Button
+                disabled={busy}
+                onClick={() => void startSolo()}
+                className="bg-amber-400 text-black hover:bg-amber-300"
+              >
+                Solo — control both sides in this tab
+              </Button>
+            )}
+          </div>
         </section>
       )}
 
