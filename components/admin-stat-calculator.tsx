@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  DUAL_SOFT_FORMULA,
   PARLAMENTUM_FORMULAS,
   statsFromParlamentum,
 } from "@/lib/parlamentum-stats";
@@ -76,16 +77,21 @@ export function AdminStatCalculator({ onApply }: Props) {
         </label>
       </div>
 
-      <ul className="grid gap-1 text-xs text-white/50 sm:grid-cols-2">
-        {PARLAMENTUM_FORMULAS.map((f) => (
-          <li key={f.key} className="font-mono">
-            <span className="text-sky-200/90">{STAT_LABELS[f.key]}</span>
-            {" = "}
-            {f.sources}
-            <span className="text-white/35"> → {result[f.key]}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="space-y-2 rounded-lg border border-white/10 bg-black/25 px-3 py-2">
+        <p className="font-mono text-[11px] text-sky-100/80">
+          {DUAL_SOFT_FORMULA}
+        </p>
+        <ul className="space-y-1.5 text-xs text-white/55">
+          {PARLAMENTUM_FORMULAS.map((f) => (
+            <li key={f.key} className="font-mono leading-snug">
+              <span className="text-sky-200/90">{STAT_LABELS[f.key]}</span>
+              {" = "}
+              <span className="text-white/75">{f.formula}</span>
+              <span className="text-amber-200/80"> = {result[f.key]}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <PlayerStatsView stats={result} />
 

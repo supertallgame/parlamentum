@@ -10,7 +10,10 @@ import {
   AD_SECONDS_PER_GOLD,
   adGoldForSeconds,
 } from "@/lib/ad-constants";
-import { PARLAMENTUM_FORMULAS } from "@/lib/parlamentum-stats";
+import {
+  DUAL_SOFT_FORMULA,
+  PARLAMENTUM_FORMULAS,
+} from "@/lib/parlamentum-stats";
 
 const SECTIONS: { id: string; title: string; body: string[] }[] = [
   {
@@ -66,10 +69,9 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     title: "Player stats",
     body: [
       "Attributes: Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall (average of the six).",
-      "Cup stats come from real Parlamentum Strength / Education / Economy. Admins use the calculator on /admin when creating an account (values above 99 cap at 99).",
-      ...PARLAMENTUM_FORMULAS.map(
-        (f) => `${f.label}: ${f.sources} → ${f.formula}`,
-      ),
+      "Cup stats come from real Parlamentum Strength / Education / Economy. Admins use the calculator on /admin when creating an account.",
+      `Dual soft curve: ${DUAL_SOFT_FORMULA}.`,
+      ...PARLAMENTUM_FORMULAS.map((f) => `${f.label} = ${f.formula}`),
       "Higher stats improve pass/dribble/recycle odds; a stronger enemy team pulls % down.",
     ],
   },

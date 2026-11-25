@@ -75,49 +75,57 @@ export function statsFromParlamentum(
   return { ...base, overall: computeOverall(base) };
 }
 
+/** Shared soft curve shown next to dual formulas in the UI. */
+export const DUAL_SOFT_FORMULA = "soft(x) = 99 · (1 − e^(−x / 100))";
+
 export const PARLAMENTUM_FORMULAS: {
   key: keyof Omit<PlayerStats, "overall">;
   label: string;
   sources: string;
+  /** Human-readable math shown in the calculator / help. */
   formula: string;
+  dual: boolean;
 }[] = [
   {
     key: "pace",
     label: "Pace",
-    sources: "Strength + Education",
-    formula:
-      "sqrt(soft(STR) × soft(EDU)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
+    sources: "Strength, Education",
+    formula: "√( soft(Strength) × soft(Education) ) → clamp 1–99",
+    dual: true,
   },
   {
     key: "shooting",
     label: "Shooting",
-    sources: "Education + Economy",
-    formula:
-      "sqrt(soft(EDU) × soft(ECO)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
+    sources: "Education, Economy",
+    formula: "√( soft(Education) × soft(Economy) ) → clamp 1–99",
+    dual: true,
   },
   {
     key: "passing",
     label: "Passing",
     sources: "Economy",
     formula: "round(Economy) → clamp 1–99",
+    dual: false,
   },
   {
     key: "dribbling",
     label: "Dribbling",
     sources: "Education",
     formula: "round(Education) → clamp 1–99",
+    dual: false,
   },
   {
     key: "defending",
     label: "Defending",
-    sources: "Strength + Economy",
-    formula:
-      "sqrt(soft(STR) × soft(ECO)) — soft(x)=99·(1−e^(−x/100)), clamp 1–99",
+    sources: "Strength, Economy",
+    formula: "√( soft(Strength) × soft(Economy) ) → clamp 1–99",
+    dual: true,
   },
   {
     key: "physical",
     label: "Physical",
     sources: "Strength",
     formula: "round(Strength) → clamp 1–99",
+    dual: false,
   },
 ];
