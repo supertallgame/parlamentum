@@ -4,6 +4,7 @@ import { isNationColor, normalizeNationColor } from "@/lib/colors";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
+import { officialCountryColor } from "@/lib/countries";
 import {
   normalizeStats,
   STAT_KEYS,
@@ -75,7 +76,10 @@ export async function POST(req: Request) {
     const username = (body.username ?? "").trim();
     const code = normalizeCode(body.code ?? "");
     const country = normalizeCountry(body.country ?? "");
-    const color = normalizeNationColor(body.color ?? "");
+    const official = officialCountryColor(country);
+    const color = normalizeNationColor(
+      body.color || official || "",
+    );
 
     if (username.length < 2 || username.length > 32) {
       return err("Username must be 2–32 characters");

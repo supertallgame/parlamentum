@@ -1,5 +1,6 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { officialCountryColor } from "@/lib/countries";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { countryHasLiveMatch } from "@/lib/roster";
@@ -91,6 +92,17 @@ export async function POST(req: Request) {
       country,
       oldCountry,
     ]);
+    await sql(`update players set country = $1 where country = $2`, [
+      country,
+      oldCountry,
+    ]);
+    const color = officialCountryColor(country);
+    if (color) {
+      await sql(`update players set color = $1 where lower(country) = lower($2)`, [
+        color,
+        country,
+      ]);
+    }
   }
 
   return json({

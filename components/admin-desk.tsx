@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { NATION_COLORS } from "@/lib/colors";
-import { CUP_COUNTRIES } from "@/lib/countries";
+import {
+  mergeCountryNames,
+  officialCountryColor,
+} from "@/lib/countries";
 import {
   DEFAULT_STATS,
   normalizeStats,
@@ -420,17 +423,13 @@ export function AdminDesk() {
     );
   }
 
-  /** Cup list + any custom nations already in use (registrations / presidents). */
+  /** Cup registry + any nations already in use (registrations / presidents). */
   function countrySuggestions(): string[] {
-    const set = new Set<string>([...CUP_COUNTRIES]);
-    for (const p of dash?.presidents || []) set.add(p.country);
-    for (const p of dash?.players || []) {
-      if (p.country) set.add(p.country);
-    }
-    for (const r of dash?.registrations || []) {
-      if (r.country) set.add(r.country);
-    }
-    return [...set].sort((a, b) => a.localeCompare(b));
+    return mergeCountryNames(
+      ...(dash?.presidents || []).map((p) => p.country),
+      ...(dash?.players || []).map((p) => p.country),
+      ...(dash?.registrations || []).map((r) => r.country),
+    );
   }
 
   function CountryInput(props: {
@@ -1088,10 +1087,27 @@ export function AdminDesk() {
             maxLength={32}
             autoComplete="off"
           />
-          <CountryInput
+          <SelectField
+            id="player-account-country"
+            name="player-account-country"
+            className="h-10 bg-black/20"
             value={form.country}
-            onChange={(value) => setForm((f) => ({ ...f, country: value }))}
-          />
+            onChange={(e) => {
+              const country = e.target.value;
+              const official = officialCountryColor(country);
+              setForm((f) => ({
+                ...f,
+                country,
+                color: official || f.color,
+              }));
+            }}
+          >
+            {countrySuggestions().map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </SelectField>
           <div className="flex flex-wrap gap-2 self-center">
             {NATION_COLORS.map((c) => (
               <button

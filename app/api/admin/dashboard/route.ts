@@ -1,5 +1,6 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { syncOfficialPlayerColors } from "@/lib/country-color";
 import { sql } from "@/lib/db";
 
 export async function GET() {
@@ -8,6 +9,9 @@ export async function GET() {
   } catch {
     return err("Not signed in", 401);
   }
+
+  // Keep enlisted nations on their official Cup colors.
+  await syncOfficialPlayerColors();
 
   const players = await sql<{
     id: string;
