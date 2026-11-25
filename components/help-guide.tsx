@@ -58,7 +58,7 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     title: "Player stats",
     body: [
       "Attributes: Pace, Shooting, Passing, Dribbling, Defending, Physical + Overall.",
-      "Everyone starts at 70. Only admins can edit stats directly in /admin.",
+      "Admins set custom stats when creating a player account (and can edit later in /admin). Default template is 70 if left unchanged.",
       "Higher stats improve pass/dribble/recycle odds; a stronger enemy team pulls % down.",
     ],
   },

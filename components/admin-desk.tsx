@@ -76,6 +76,7 @@ export function AdminDesk() {
   const [home, setHome] = useState("Vermont");
   const [away, setAway] = useState("Illinois");
   const [form, setForm] = useState(emptyForm);
+  const [createStats, setCreateStats] = useState<PlayerStats>(DEFAULT_STATS);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [acceptCodes, setAcceptCodes] = useState<Record<string, string>>({});
   const [acceptCountries, setAcceptCountries] = useState<Record<string, string>>(
@@ -218,12 +219,24 @@ export function AdminDesk() {
       country: player.country || "Vermont",
       color: player.color || NATION_COLORS[0].hex,
     });
+    setCreateStats(normalizeStats(player.stats || DEFAULT_STATS));
     setMsg("");
   }
 
   function resetForm() {
     setEditingId(null);
     setForm(emptyForm);
+    setCreateStats(DEFAULT_STATS);
+  }
+
+  function setCreateStatField(key: StatKey, value: string) {
+    const n = Number(value);
+    setCreateStats((s) =>
+      normalizeStats({
+        ...s,
+        [key]: Number.isFinite(n) ? n : s[key],
+      }),
+    );
   }
 
   async function saveAccount() {
@@ -234,6 +247,14 @@ export function AdminDesk() {
       code: form.code,
       country: form.country,
       color: form.color,
+      stats: {
+        pace: createStats.pace,
+        shooting: createStats.shooting,
+        passing: createStats.passing,
+        dribbling: createStats.dribbling,
+        defending: createStats.defending,
+        physical: createStats.physical,
+      },
     };
     const res = await fetch("/api/admin/players", {
       method: editingId ? "PATCH" : "POST",
@@ -247,8 +268,8 @@ export function AdminDesk() {
     }
     setMsg(
       editingId
-        ? `Updated ${data.player.username}`
-        : `Created ${data.player.username} · code ${data.player.invite_code}`,
+        ? `Updated ${data.player.username} · OVR ${data.player.stats?.overall ?? "—"}`
+        : `Created ${data.player.username} · code ${data.player.invite_code} · OVR ${data.player.stats?.overall ?? "—"}`,
     );
     resetForm();
     await load();
@@ -938,7 +959,8 @@ export function AdminDesk() {
         <p className="text-sm text-white/55">
           Only admins can change attributes. Higher stats raise pass / dribble /
           recycle success % in the terminal — never 100%, and a stronger enemy
-          XI pulls the % down (floor ~15%). Everyone starts at 70.
+          XI pulls the % down (floor ~15%). Set custom stats when creating an
+          account (or edit them here later).
         </p>
         <div className="space-y-4 rounded-xl border border-white/10 bg-black/30 p-4">
           <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
@@ -1019,9 +1041,10 @@ export function AdminDesk() {
           Player accounts
         </h2>
         <p className="text-sm text-white/55">
-          Create or edit accounts with username, login code, country, and nation
-          color. Country can be any name — it must match the president&apos;s
-          country exactly for them to appear on that president&apos;s place list.
+          Create or edit accounts with username, login code, country, nation
+          color, and custom stats (1–99). Overall is the average of the six
+          attributes. Country must match the president&apos;s country exactly
+          for the player to appear on that place list.
         </p>
 
         <div className="grid gap-3 rounded-xl border border-white/10 bg-black/30 p-4 sm:grid-cols-2">
@@ -1058,6 +1081,30 @@ export function AdminDesk() {
                 style={{ backgroundColor: c.hex }}
               />
             ))}
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <p className="text-xs uppercase tracking-wider text-white/45">
+              {editingId ? "Stats for this account" : "Starting stats"} · OVR{" "}
+              {createStats.overall}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {STAT_KEYS.map((key) => (
+                <label
+                  key={key}
+                  className="flex flex-col gap-1 text-xs text-white/55"
+                >
+                  {STAT_LABELS[key]}
+                  <Input
+                    type="number"
+                    min={1}
+                    max={99}
+                    value={createStats[key]}
+                    onChange={(e) => setCreateStatField(key, e.target.value)}
+                    className="bg-black/20 font-mono"
+                  />
+                </label>
+              ))}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <Button

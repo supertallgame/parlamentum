@@ -69,6 +69,7 @@ export async function POST(req: Request) {
       code?: string;
       country?: string;
       color?: string;
+      stats?: Partial<Record<StatKey, number>>;
     };
 
     const username = (body.username ?? "").trim();
@@ -86,6 +87,14 @@ export async function POST(req: Request) {
       return err("Country must be 2–48 characters");
     }
     if (!isNationColor(color)) return err("Pick a palette color");
+    if (body.stats) {
+      for (const key of Object.keys(body.stats)) {
+        if (!STAT_KEYS.includes(key as StatKey)) {
+          return err(`Unknown stat: ${key}`);
+        }
+      }
+    }
+    const stats = normalizeStats(body.stats || null);
 
     const takenUser = await sql<{ id: string }>(
       `select id from players where lower(username) = lower($1)`,
@@ -105,8 +114,21 @@ export async function POST(req: Request) {
          id, username, invite_code, country, color, joined_team_at,
          stat_pace, stat_shooting, stat_passing, stat_dribbling,
          stat_defending, stat_physical, overall
-       ) values ($1, $2, $3, $4, $5, now(), 70, 70, 70, 70, 70, 70, 70)`,
-      [playerId, username, code, country, color],
+       ) values ($1, $2, $3, $4, $5, now(), $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        playerId,
+        username,
+        code,
+        country,
+        color,
+        stats.pace,
+        stats.shooting,
+        stats.passing,
+        stats.dribbling,
+        stats.defending,
+        stats.physical,
+        stats.overall,
+      ],
     );
 
     const rows = await sql<Parameters<typeof playerPayload>[0]>(
