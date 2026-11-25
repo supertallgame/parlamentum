@@ -1,4 +1,5 @@
 import { json } from "@/lib/api";
+import { syncOfficialPlayerColors } from "@/lib/country-color";
 import { sql } from "@/lib/db";
 import {
   isPrivateCountry,
@@ -13,6 +14,8 @@ function isHiddenCountry(country: string | null | undefined) {
 
 /** Public directory of cup players (stats visible, no codes). Stats are admin-only. */
 export async function GET() {
+  await syncOfficialPlayerColors();
+
   const players = await sql<{
     id: string;
     username: string;

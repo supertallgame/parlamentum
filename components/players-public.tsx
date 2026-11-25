@@ -11,6 +11,7 @@ import {
   ColoredName,
   CountryColorLegend,
 } from "@/components/country-color-legend";
+import { officialCountryColor } from "@/lib/countries";
 
 type SortMode = "name-asc" | "name-desc" | "ovr-desc" | "ovr-asc";
 
@@ -47,6 +48,8 @@ export function PlayersPublic() {
       counts.set(p.country, byColor);
     }
     return countries.map((name) => {
+      const official = officialCountryColor(name);
+      if (official) return { name, color: official };
       const byColor = counts.get(name);
       let color = "#10b981";
       if (byColor && byColor.size > 0) {
