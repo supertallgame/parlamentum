@@ -51,10 +51,11 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     id: "matches",
     title: "Terminal matches",
     body: [
-      "Clock: 2 real seconds = 1 game minute (90' ≈ 180s).",
-      "Build-up: short pass, long ball, dribble, or safe recycle — success % depends on your stats vs the enemy XI (never 100%, never ~1%).",
+      "Idle clock: 2 real seconds = 1 game minute. The minute freezes while someone must choose.",
+      "You get 10 seconds to act. Pick early and the clock stays frozen until both sides of a chance (shot + keeper) are done.",
+      "Miss the window: field players take no action; keepers default to middle.",
+      "Build-up: short pass, long ball, dribble, or safe recycle — success % depends on your stats vs the enemy XI.",
       "Shots: pick left / middle / right; the keeper dives. Miss the lane = goal.",
-      "Everyone sees who picked what in the feed.",
     ],
   },
   {

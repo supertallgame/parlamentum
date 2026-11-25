@@ -1,4 +1,4 @@
-/** Event-driven terminal football — 90' in 180 real seconds (2s = 1'). */
+/** Event-driven terminal football — idle clock 2s = 1'; choices pause the clock. */
 
 import {
   FIELD_POSITIONS,
@@ -14,7 +14,10 @@ import {
 
 export const REAL_MS_PER_GAME_MINUTE = 2000;
 export const MATCH_GAME_MINUTES = 90;
-export const CHOICE_WINDOW_MS = 8000; // 4 game minutes to answer
+/** Real seconds a human has to pick; clock is frozen while they decide. */
+export const CHOICE_WINDOW_MS = 10_000;
+/** Keeper timeout always stays middle. */
+export const KEEPER_TIMEOUT_CHOICE: ChoiceKey = "B";
 
 export const POSITIONS = FIELD_POSITIONS;
 export type Position = FieldPosition;
@@ -65,6 +68,10 @@ export type TerminalState = {
   schedule: number[];
   scheduleIndex: number;
   log: { minute: number; body: string }[];
+  /** Accumulated wall time while a human was deciding (clock frozen). */
+  clockPauseMs: number;
+  /** Wall time when the current human decision pause began. */
+  pauseStartedAtMs: number | null;
 };
 
 export type PublicTerminal = {
@@ -116,8 +123,61 @@ function clampMinute(m: number) {
   return Math.max(0, Math.min(MATCH_GAME_MINUTES, m));
 }
 
-export function gameMinuteNow(startedAtMs: number, nowMs = Date.now()): number {
-  return clampMinute(Math.floor((nowMs - startedAtMs) / REAL_MS_PER_GAME_MINUTE));
+/** Normalize older persisted states that predate clock-pause fields. */
+export function normalizeTerminalState(state: TerminalState): TerminalState {
+  return {
+    ...state,
+    clockPauseMs: state.clockPauseMs ?? 0,
+    pauseStartedAtMs: state.pauseStartedAtMs ?? null,
+  };
+}
+
+function openPauseMs(state: TerminalState, nowMs: number): number {
+  const base = state.clockPauseMs ?? 0;
+  if (state.pauseStartedAtMs == null) return base;
+  return base + Math.max(0, nowMs - state.pauseStartedAtMs);
+}
+
+export function gameMinuteNow(
+  startedAtMs: number,
+  nowMs = Date.now(),
+  clockPauseMs = 0,
+): number {
+  return clampMinute(
+    Math.floor((nowMs - startedAtMs - clockPauseMs) / REAL_MS_PER_GAME_MINUTE),
+  );
+}
+
+function minuteOf(state: TerminalState, nowMs: number): number {
+  // While a decision is open, pin the clock to that event's minute.
+  if (state.pending) return state.pending.minute;
+  return gameMinuteNow(state.startedAtMs, nowMs, openPauseMs(state, nowMs));
+}
+
+/** Freeze the match clock while a human must choose. */
+function ensurePausedForHuman(
+  state: TerminalState,
+  nowMs: number,
+): TerminalState {
+  if (!state.pending) return state;
+  const seat = actorSeat(state, state.pending.side, state.pending.position);
+  if (seat.kind !== "human") return state;
+  if (state.pauseStartedAtMs != null) return state;
+  return { ...state, pauseStartedAtMs: nowMs };
+}
+
+/** Unfreeze once no decision is left (both actors done, or single actor done). */
+function resumeClockIfIdle(state: TerminalState, nowMs: number): TerminalState {
+  if (state.pending) return state;
+  if (state.pauseStartedAtMs == null) {
+    return { ...state, pauseStartedAtMs: null };
+  }
+  const added = Math.max(0, nowMs - state.pauseStartedAtMs);
+  return {
+    ...state,
+    clockPauseMs: (state.clockPauseMs ?? 0) + added,
+    pauseStartedAtMs: null,
+  };
 }
 
 export function clockLabel(minute: number): string {
@@ -314,10 +374,12 @@ export function createTerminalState(opts: {
     pending: null,
     schedule: buildSchedule(opts.matchId),
     scheduleIndex: 0,
+    clockPauseMs: 0,
+    pauseStartedAtMs: null,
     log: [
       {
         minute: 0,
-        body: `Kickoff — ${opts.home} vs ${opts.away}. Terminal match: 90' in 180s. Watch the feed.`,
+        body: `Kickoff — ${opts.home} vs ${opts.away}. Idle clock 2s=1'; 10s to choose (clock frozen).`,
       },
     ],
   };
@@ -432,6 +494,34 @@ export type AdvanceResult = {
   newLog: { minute: number; body: string }[];
 };
 
+/** Human timed out on build/shot — no action taken; chance wasted. */
+function applyNoAction(
+  state: TerminalState,
+  homeScore: number,
+  awayScore: number,
+): AdvanceResult {
+  const pending = state.pending!;
+  const seat = actorSeat(state, pending.side, pending.position);
+  const minute = pending.minute;
+  const body =
+    pending.kind === "shot"
+      ? `${minute}' ${seat.username} takes no shot — chance wasted.`
+      : `${minute}' ${seat.username} takes no action — play continues.`;
+  const log = [{ minute, body }];
+  return {
+    state: {
+      ...state,
+      pending: null,
+      log: [...state.log, ...log],
+    },
+    homeScore,
+    awayScore,
+    minute,
+    finished: false,
+    newLog: log,
+  };
+}
+
 function applyChoice(
   state: TerminalState,
   choice: ChoiceKey,
@@ -440,6 +530,7 @@ function applyChoice(
   matchId: string,
   homeName: string,
   awayName: string,
+  nowMs: number,
 ): AdvanceResult {
   const pending = state.pending!;
   const opt = pending.options.find((o) => o.key === choice) ?? pending.options[0]!;
@@ -510,7 +601,7 @@ function applyChoice(
         side: other,
         position: "GK",
         options: saveOptions(),
-        deadlineMs: Date.now() + CHOICE_WINDOW_MS,
+        deadlineMs: nowMs + CHOICE_WINDOW_MS,
         shotLane: lane,
         shooterName: seat.username,
       };
@@ -518,6 +609,7 @@ function applyChoice(
         minute,
         body: `${minute}' SHOT ${laneLabel(lane)} from ${seat.username}! ${gk.username} must dive.`,
       });
+      // Keep the clock frozen until the keeper also acts (or times out).
       next = { ...next, pending: savePending };
     }
   } else if (pending.kind === "save") {
@@ -554,9 +646,18 @@ function applyChoice(
   };
 }
 
+function settleAfterChoice(
+  res: AdvanceResult,
+  nowMs: number,
+): AdvanceResult {
+  let state = ensurePausedForHuman(res.state, nowMs);
+  state = resumeClockIfIdle(state, nowMs);
+  return { ...res, state, minute: minuteOf(state, nowMs) };
+}
+
 /**
  * Advance match to wall-clock time: resolve timeouts, spawn scheduled events.
- * Idempotent for a given nowMs.
+ * Match minute freezes while a human decision is open (incl. shot→keeper chain).
  */
 export function advanceTerminal(opts: {
   matchId: string;
@@ -568,11 +669,11 @@ export function advanceTerminal(opts: {
   nowMs?: number;
 }): AdvanceResult {
   const now = opts.nowMs ?? Date.now();
-  let state = opts.state;
+  let state = normalizeTerminalState(opts.state);
+  state = ensurePausedForHuman(state, now);
   let hs = opts.homeScore;
   let as = opts.awayScore;
   const allNew: { minute: number; body: string }[] = [];
-  const minute = gameMinuteNow(state.startedAtMs, now);
 
   // Resolve expired human pendings / any bot pending; chain shot → keeper
   for (let guard = 0; guard < 24; guard++) {
@@ -584,21 +685,67 @@ export function advanceTerminal(opts: {
     );
     const expired = now >= state.pending.deadlineMs;
     if (seat.kind === "human" && !expired) break;
-    const choice = botPick(state.pending, opts.matchId);
-    const res = applyChoice(
-      state,
-      choice,
-      hs,
-      as,
-      opts.matchId,
-      opts.home,
-      opts.away,
-    );
+
+    let res: AdvanceResult;
+    if (seat.kind === "human" && expired) {
+      // Timeout: field player does nothing; keeper defaults to middle.
+      if (state.pending.kind === "save") {
+        const minute = state.pending.minute;
+        const timedOut: TerminalState = {
+          ...state,
+          log: [
+            ...state.log,
+            {
+              minute,
+              body: `${minute}' ${seat.username} (GK) times out — stays MIDDLE.`,
+            },
+          ],
+        };
+        res = applyChoice(
+          timedOut,
+          KEEPER_TIMEOUT_CHOICE,
+          hs,
+          as,
+          opts.matchId,
+          opts.home,
+          opts.away,
+          now,
+        );
+        res = {
+          ...res,
+          newLog: [
+            {
+              minute,
+              body: `${minute}' ${seat.username} (GK) times out — stays MIDDLE.`,
+            },
+            ...res.newLog,
+          ],
+        };
+      } else {
+        res = applyNoAction(state, hs, as);
+      }
+    } else {
+      const choice = botPick(state.pending, opts.matchId);
+      res = applyChoice(
+        state,
+        choice,
+        hs,
+        as,
+        opts.matchId,
+        opts.home,
+        opts.away,
+        now,
+      );
+    }
+
+    res = settleAfterChoice(res, now);
     state = res.state;
     hs = res.homeScore;
     as = res.awayScore;
     allNew.push(...res.newLog);
   }
+
+  const minute = minuteOf(state, now);
 
   // Spawn due events while no pending; bots resolve immediately (incl. save chain)
   while (!state.pending && state.scheduleIndex < state.schedule.length) {
@@ -608,6 +755,7 @@ export function advanceTerminal(opts: {
       ...spawnEvent(state, due, now, opts.matchId),
       scheduleIndex: state.scheduleIndex + 1,
     };
+    state = ensurePausedForHuman(state, now);
     const last = state.log[state.log.length - 1];
     if (last) allNew.push(last);
 
@@ -618,16 +766,17 @@ export function advanceTerminal(opts: {
         state.pending.position,
       );
       if (seat.kind !== "bot") break;
-      const choice = botPick(state.pending, opts.matchId);
-      const res = applyChoice(
+      let res = applyChoice(
         state,
-        choice,
+        botPick(state.pending, opts.matchId),
         hs,
         as,
         opts.matchId,
         opts.home,
         opts.away,
+        now,
       );
+      res = settleAfterChoice(res, now);
       state = res.state;
       hs = res.homeScore;
       as = res.awayScore;
@@ -635,8 +784,9 @@ export function advanceTerminal(opts: {
     }
   }
 
+  const clockMinute = minuteOf(state, now);
   let finished = false;
-  if (minute >= MATCH_GAME_MINUTES && !state.pending) {
+  if (clockMinute >= MATCH_GAME_MINUTES && !state.pending) {
     finished = true;
     const body = `Full time: ${opts.home} ${hs}–${as} ${opts.away}.`;
     if (!state.log.some((l) => l.body.startsWith("Full time:"))) {
@@ -652,7 +802,7 @@ export function advanceTerminal(opts: {
     state,
     homeScore: hs,
     awayScore: as,
-    minute,
+    minute: clockMinute,
     finished,
     newLog: allNew,
   };
@@ -667,25 +817,30 @@ export function submitChoice(opts: {
   state: TerminalState;
   playerId: string;
   choice: ChoiceKey;
+  nowMs?: number;
 }): AdvanceResult | { error: string } {
-  const pending = opts.state.pending;
+  const now = opts.nowMs ?? Date.now();
+  const state = normalizeTerminalState(opts.state);
+  const pending = state.pending;
   if (!pending) return { error: "No decision pending" };
-  const seat = actorSeat(opts.state, pending.side, pending.position);
+  const seat = actorSeat(state, pending.side, pending.position);
   if (seat.kind !== "human" || seat.playerId !== opts.playerId) {
     return { error: "Not your decision" };
   }
   if (!pending.options.some((o) => o.key === opts.choice)) {
     return { error: "Invalid choice" };
   }
-  return applyChoice(
-    opts.state,
+  const res = applyChoice(
+    state,
     opts.choice,
     opts.homeScore,
     opts.awayScore,
     opts.matchId,
     opts.home,
     opts.away,
+    now,
   );
+  return settleAfterChoice(res, now);
 }
 
 export function toPublicTerminal(opts: {
@@ -696,13 +851,14 @@ export function toPublicTerminal(opts: {
   nowMs?: number;
 }): PublicTerminal {
   const now = opts.nowMs ?? Date.now();
-  const minute = gameMinuteNow(opts.state.startedAtMs, now);
-  const pending = opts.state.pending;
+  const state = normalizeTerminalState(opts.state);
+  const minute = minuteOf(state, now);
+  const pending = state.pending;
   let publicPending: PublicTerminal["pending"] = null;
   if (pending) {
-    const seat = actorSeat(opts.state, pending.side, pending.position);
+    const seat = actorSeat(state, pending.side, pending.position);
     const enemy: Side = pending.side === "home" ? "away" : "home";
-    const enemyOverall = resolveTeamPower(opts.state, enemy);
+    const enemyOverall = resolveTeamPower(state, enemy);
     publicPending = {
       id: pending.id,
       minute: pending.minute,
@@ -731,9 +887,9 @@ export function toPublicTerminal(opts: {
     clockLabel: clockLabel(minute),
     homeScore: opts.homeScore,
     awayScore: opts.awayScore,
-    possession: opts.state.possession,
+    possession: state.possession,
     pending: publicPending,
-    log: opts.state.log.slice(-40),
+    log: state.log.slice(-40),
     finished: minute >= 90 && !pending,
   };
 }

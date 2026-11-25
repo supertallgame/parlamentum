@@ -4,7 +4,9 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 
 ## Terminal match mechanic
 
-- Clock: **2 real seconds = 1 game minute** → a 90' match lasts **180 seconds**.
+- Idle clock: **2 real seconds = 1 game minute**. The minute **freezes** while a human must choose (including the shot → keeper chain until both have acted).
+- Each choice window is **10 real seconds**. Act early to move on; if both sides of a chance are done, the clock resumes.
+- Timeout: field player **takes no action**; keeper **defaults to middle**.
 - Each player has a **fixed field spot** (GK, backs, mids, wings, ST). Empty seats are bots.
 - The **match terminal** shows the clock, score, possession, and a live feed. Everyone sees who picked A/B/C/D.
 - Events fire every ~7–11'; a tagged position chooses:
