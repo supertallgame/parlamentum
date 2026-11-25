@@ -7,6 +7,10 @@ import { PlayerStatsView } from "@/components/player-stats-view";
 import type { PlayerStats } from "@/lib/stats";
 import { SelectField } from "@/components/ui/select-field";
 import { Input } from "@/components/ui/input";
+import {
+  ColoredName,
+  CountryColorLegend,
+} from "@/components/country-color-legend";
 
 type SortMode = "name-asc" | "name-desc" | "ovr-desc" | "ovr-asc";
 
@@ -33,6 +37,24 @@ export function PlayersPublic() {
     }
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [players, nations]);
+
+  const countryLegend = useMemo(() => {
+    const counts = new Map<string, Map<string, number>>();
+    for (const p of players) {
+      if (!p.country) continue;
+      const byColor = counts.get(p.country) || new Map<string, number>();
+      byColor.set(p.color, (byColor.get(p.color) || 0) + 1);
+      counts.set(p.country, byColor);
+    }
+    return countries.map((name) => {
+      const byColor = counts.get(name);
+      let color = "#10b981";
+      if (byColor && byColor.size > 0) {
+        color = [...byColor.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+      }
+      return { name, color };
+    });
+  }, [players, countries]);
 
   const filteredPlayers = useMemo(() => {
     const q = nameQuery.trim().toLowerCase();
@@ -162,6 +184,16 @@ export function PlayersPublic() {
         </label>
       </div>
 
+      <div className="space-y-2 rounded-xl border border-white/10 bg-black/25 px-4 py-3">
+        <p className="text-xs uppercase tracking-wider text-white/45">
+          Country colors
+        </p>
+        <CountryColorLegend entries={countryLegend} />
+        <p className="text-xs text-white/40">
+          Player names use their nation color so you can tell who is who.
+        </p>
+      </div>
+
       <p className="text-xs text-white/40">
         Showing {filteredPlayers.length} of {players.length} players
       </p>
@@ -179,7 +211,11 @@ export function PlayersPublic() {
               >
                 {p.country || "—"}
               </span>
-              <span className="font-medium text-white">{p.username}</span>
+              <ColoredName
+                name={p.username}
+                color={p.color}
+                className="font-medium"
+              />
               <span className="font-mono text-xs text-emerald-300">
                 OVR {p.stats?.overall ?? 70}
               </span>

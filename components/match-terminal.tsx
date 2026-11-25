@@ -1,6 +1,10 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import {
+  ColoredName,
+  CountryColorLegend,
+} from "@/components/country-color-legend";
 
 export type TerminalPublic = {
   minute: number;
@@ -30,6 +34,7 @@ export type TerminalPublic = {
       username: string;
       side: "home" | "away";
       label: string;
+      color?: string;
     }[];
     away: {
       position: string;
@@ -37,9 +42,12 @@ export type TerminalPublic = {
       username: string;
       side: "home" | "away";
       label: string;
+      color?: string;
     }[];
   };
   testPuppet?: boolean;
+  homeColor?: string;
+  awayColor?: string;
 };
 
 type Props = {
@@ -65,6 +73,15 @@ export function MatchTerminal({
     (pending
       ? `${pending.role || pending.position} ${pending.actor}`
       : "");
+  const actorColor =
+    pending?.side === "home"
+      ? terminal.homeColor
+      : pending?.side === "away"
+        ? terminal.awayColor
+        : undefined;
+  const ballColor =
+    terminal.possession === "home" ? terminal.homeColor : terminal.awayColor;
+  const ballName = terminal.possession === "home" ? home : away;
 
   return (
     <article className="overflow-hidden rounded-xl border border-emerald-400/30 bg-[#06140f]">
@@ -74,22 +91,38 @@ export function MatchTerminal({
             Match terminal
             {terminal.testPuppet ? " · secret test" : ""}
           </p>
-          <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg text-emerald-50">
-            {home}{" "}
+          <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg text-white">
+            <ColoredName name={home} color={terminal.homeColor} />{" "}
             <span className="font-mono text-emerald-300">
               {terminal.homeScore}–{terminal.awayScore}
             </span>{" "}
-            {away}
+            <ColoredName name={away} color={terminal.awayColor} />
           </h3>
+          <CountryColorLegend
+            className="mt-2"
+            entries={[
+              { name: home, color: terminal.homeColor || "#10b981" },
+              { name: away, color: terminal.awayColor || "#0ea5e9" },
+            ]}
+          />
         </div>
         <div className="text-right">
           <p className="font-mono text-2xl tabular-nums text-emerald-300">
             {terminal.clockLabel}
           </p>
           <p className="text-[10px] uppercase tracking-wider text-emerald-500/70">
-            {terminal.finished
-              ? "Full time"
-              : `Ball · ${terminal.possession === "home" ? home : away}`}
+            {terminal.finished ? (
+              "Full time"
+            ) : (
+              <>
+                Ball ·{" "}
+                <ColoredName
+                  name={ballName}
+                  color={ballColor}
+                  className="normal-case tracking-normal"
+                />
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -111,7 +144,11 @@ export function MatchTerminal({
             · {pending.secondsLeft}s
           </p>
           <p className="mt-1 text-sm text-white">
-            <span className="font-medium text-emerald-300">{actorText}</span>
+            <ColoredName
+              name={actorText}
+              color={actorColor}
+              className="font-medium"
+            />
             {pending.youDecide ? " — your call" : " is deciding"}
           </p>
           {pending.youDecide && (

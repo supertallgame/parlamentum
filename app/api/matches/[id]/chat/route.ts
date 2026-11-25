@@ -3,6 +3,7 @@ import {
   getPlayerSession,
   getPresidentSession,
 } from "@/lib/auth";
+import { colorForCountry, colorsForCountries } from "@/lib/country-color";
 import { assertSameOrigin } from "@/lib/csrf";
 import { sql } from "@/lib/db";
 import { id } from "@/lib/ids";
@@ -42,7 +43,16 @@ export async function GET(_req: Request, ctx: Ctx) {
     [matchId],
   );
 
-  return json({ messages: messages.reverse() });
+  const reversed = messages.reverse();
+  const colorMap = await colorsForCountries(
+    reversed.map((m) => m.country || "").filter(Boolean),
+  );
+  return json({
+    messages: reversed.map((m) => ({
+      ...m,
+      color: m.country ? colorMap[m.country] || null : null,
+    })),
+  });
 }
 
 /** Players and presidents can post; public viewers are read-only. */
@@ -82,6 +92,7 @@ export async function POST(req: Request, ctx: Ctx) {
         president.country,
       ],
     );
+    const color = await colorForCountry(president.country);
     return json({
       ok: true,
       message: {
@@ -90,6 +101,7 @@ export async function POST(req: Request, ctx: Ctx) {
         sender_kind: "president",
         display_name: president.username,
         country: president.country,
+        color,
       },
     });
   }
@@ -107,6 +119,9 @@ export async function POST(req: Request, ctx: Ctx) {
       player!.country,
     ],
   );
+  const color = player!.country
+    ? await colorForCountry(player!.country)
+    : null;
   return json({
     ok: true,
     message: {
@@ -115,6 +130,7 @@ export async function POST(req: Request, ctx: Ctx) {
       sender_kind: "player",
       display_name: player!.username,
       country: player!.country,
+      color,
     },
   });
 }

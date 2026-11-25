@@ -5,11 +5,17 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  ColoredName,
+  CountryColorLegend,
+} from "@/components/country-color-legend";
 
 type MatchView = {
   id: string;
   home: string;
   away: string;
+  homeColor?: string;
+  awayColor?: string;
   status: string;
   homeScore: number;
   awayScore: number;
@@ -172,8 +178,17 @@ export function HomeCup() {
                     Live · {m.minute}&apos; · open room
                   </p>
                   <h3 className="font-[family-name:var(--font-fraunces)] text-xl text-white">
-                    {m.home} {m.homeScore}–{m.awayScore} {m.away}
+                    <ColoredName name={m.home} color={m.homeColor} />{" "}
+                    {m.homeScore}–{m.awayScore}{" "}
+                    <ColoredName name={m.away} color={m.awayColor} />
                   </h3>
+                  <CountryColorLegend
+                    className="mt-1 text-xs"
+                    entries={[
+                      { name: m.home, color: m.homeColor || "#10b981" },
+                      { name: m.away, color: m.awayColor || "#0ea5e9" },
+                    ]}
+                  />
                 </div>
               </div>
               <ul className="mt-4 max-h-56 space-y-2 overflow-y-auto text-sm text-white/80">
@@ -206,7 +221,9 @@ export function HomeCup() {
                   className="block text-sm text-white/65 hover:text-emerald-200"
                 >
                   <span className="uppercase text-white/40">{m.status}</span>{" "}
-                  {m.home} {m.homeScore}–{m.awayScore} {m.away}
+                  <ColoredName name={m.home} color={m.homeColor} />{" "}
+                  {m.homeScore}–{m.awayScore}{" "}
+                  <ColoredName name={m.away} color={m.awayColor} />
                 </Link>
               ))}
             </div>

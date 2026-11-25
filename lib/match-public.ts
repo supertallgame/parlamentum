@@ -1,3 +1,4 @@
+import { colorsForCountries } from "@/lib/country-color";
 import { sql } from "@/lib/db";
 import { persistAdvance } from "@/lib/match-runtime";
 import {
@@ -10,6 +11,8 @@ export type MatchPublic = {
   id: string;
   home: string;
   away: string;
+  homeColor: string;
+  awayColor: string;
   status: string;
   homeScore: number;
   awayScore: number;
@@ -68,7 +71,14 @@ async function rowsToPublic(
         )
       );
 
-    const terminal =
+    const colorMap = await colorsForCountries([
+      m.home_country,
+      m.away_country,
+    ]);
+    const homeColor = colorMap[m.home_country]!;
+    const awayColor = colorMap[m.away_country]!;
+
+    let terminal: PublicTerminal | null =
       state && (status === "live" || status === "finished")
         ? toPublicTerminal({
             state,
@@ -79,10 +89,24 @@ async function rowsToPublic(
           })
         : null;
 
+    if (terminal) {
+      terminal = {
+        ...terminal,
+        homeColor,
+        awayColor,
+        lineup: {
+          home: terminal.lineup.home.map((s) => ({ ...s, color: homeColor })),
+          away: terminal.lineup.away.map((s) => ({ ...s, color: awayColor })),
+        },
+      };
+    }
+
     out.push({
       id: m.id,
       home: m.home_country,
       away: m.away_country,
+      homeColor,
+      awayColor,
       status,
       homeScore,
       awayScore,

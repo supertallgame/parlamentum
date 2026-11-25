@@ -95,6 +95,8 @@ export type PublicLineupSeat = {
   username: string;
   side: Side;
   label: string;
+  /** Nation color for this seat's side. */
+  color?: string;
 };
 
 export type PublicTerminal = {
@@ -122,6 +124,9 @@ export type PublicTerminal = {
   lineup: { home: PublicLineupSeat[]; away: PublicLineupSeat[] };
   /** True only for secret mechanic-check fixtures. */
   testPuppet: boolean;
+  /** Nation colors for home / away (set by match public layer). */
+  homeColor?: string;
+  awayColor?: string;
 };
 
 function sideTag(side: Side): string {

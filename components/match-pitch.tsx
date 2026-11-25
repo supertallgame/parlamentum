@@ -6,6 +6,7 @@ type Seat = {
   username: string;
   side: "home" | "away";
   label: string;
+  color?: string;
 };
 
 /** Rough formation slots for a classic 4-3-3 / 4-3-3-ish XI. */
@@ -66,12 +67,20 @@ function SidePitch({
                 className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-mono ${
                   active
                     ? "border-amber-300 bg-amber-400 text-black"
-                    : "border-white/30 bg-black/55 text-emerald-100"
+                    : "border-white/40 bg-black/55 text-white"
                 }`}
+                style={
+                  !active && s.color
+                    ? { borderColor: s.color, color: s.color }
+                    : undefined
+                }
               >
                 {s.role}
               </div>
-              <p className="mt-0.5 max-w-[4.5rem] truncate text-[10px] text-white/80">
+              <p
+                className="mt-0.5 max-w-[4.5rem] truncate text-[10px] font-medium"
+                style={{ color: s.color || "rgba(255,255,255,0.8)" }}
+              >
                 {s.username}
               </p>
             </div>

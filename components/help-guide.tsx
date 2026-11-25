@@ -64,6 +64,7 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
       "Miss the window: field players take no action; keepers default to middle.",
       "Build-up: short pass, long ball, dribble, or safe recycle — success % depends on your stats vs the enemy XI.",
       "Shots: pick left / middle / right; the keeper dives. Miss the lane = goal.",
+      "Each nation has a color. Player and country names appear in that color on the board, match room, pitch, and chat — with a color key so you know who is who.",
     ],
   },
   {

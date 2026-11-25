@@ -10,11 +10,17 @@ import {
 } from "@/components/match-terminal";
 import { MatchPitch } from "@/components/match-pitch";
 import { MatchAdsRail } from "@/components/match-ads-rail";
+import {
+  ColoredName,
+  CountryColorLegend,
+} from "@/components/country-color-legend";
 
 type MatchView = {
   id: string;
   home: string;
   away: string;
+  homeColor?: string;
+  awayColor?: string;
   status: string;
   homeScore: number;
   awayScore: number;
@@ -29,6 +35,7 @@ type ChatMsg = {
   sender_kind: string;
   display_name: string;
   country: string | null;
+  color?: string | null;
 };
 
 export function MatchRoom({ matchId }: { matchId: string }) {
@@ -155,13 +162,28 @@ export function MatchRoom({ matchId }: { matchId: string }) {
             Match room
           </p>
           <h1 className="font-[family-name:var(--font-fraunces)] text-3xl text-white">
-            {match
-              ? `${match.home} ${match.homeScore}–${match.awayScore} ${match.away}`
-              : "Loading…"}
+            {match ? (
+              <>
+                <ColoredName name={match.home} color={match.homeColor} />{" "}
+                {match.homeScore}–{match.awayScore}{" "}
+                <ColoredName name={match.away} color={match.awayColor} />
+              </>
+            ) : (
+              "Loading…"
+            )}
           </h1>
+          {match && (
+            <CountryColorLegend
+              className="mt-2"
+              entries={[
+                { name: match.home, color: match.homeColor || "#10b981" },
+                { name: match.away, color: match.awayColor || "#0ea5e9" },
+              ]}
+            />
+          )}
           <p className="mt-1 text-sm text-white/55">
-            Ads on the left while live, terminal + pitch in the middle, public
-            chat on the right. Mid-match stat edits apply after full time.
+            Names use each nation&apos;s color. Ads on the left while live,
+            terminal + pitch in the middle, public chat on the right.
           </p>
         </div>
         <Button
@@ -233,13 +255,26 @@ export function MatchRoom({ matchId }: { matchId: string }) {
             {messages.map((m) => (
               <li key={m.id} className="rounded-lg bg-white/5 px-3 py-2">
                 <p className="text-[11px] uppercase tracking-wide text-white/45">
-                  <span className="text-emerald-300/90">{m.display_name}</span>
+                  <ColoredName
+                    name={m.display_name}
+                    color={m.color}
+                    className="font-semibold normal-case tracking-normal"
+                  />
                   {m.sender_kind === "president" && (
                     <span className="ml-2 rounded border border-amber-300/40 px-1.5 py-0.5 text-[10px] text-amber-200">
                       President
                     </span>
                   )}
-                  {m.country ? ` · ${m.country}` : ""}
+                  {m.country ? (
+                    <>
+                      {" · "}
+                      <ColoredName
+                        name={m.country}
+                        color={m.color}
+                        className="normal-case tracking-normal"
+                      />
+                    </>
+                  ) : null}
                 </p>
                 <p className="mt-1 text-white/85">{m.body}</p>
               </li>

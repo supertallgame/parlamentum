@@ -338,7 +338,9 @@ export function PlayerDesk() {
                   >
                     {m.country || "—"}
                   </span>
-                  <span className="text-white/70">{m.username}</span>
+                  <span className="font-medium" style={{ color: m.color }}>
+                    {m.username}
+                  </span>
                 </div>
                 <p className="text-sm text-white/90">{m.body}</p>
               </div>
