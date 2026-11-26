@@ -65,9 +65,31 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     summary:
       "Santa Catarina join the Cup with orange kits and a technical brand — short combinations, clever movement between the lines, and a coastal confidence.",
     about:
-      "Santa Catarina is the newest enlisted Cup nation. Their football leans on close control and midfield triangles rather than pure power. Watch for link-up play into the final third and a squad that grows as the president fills positions. Orange on the legend means Santa Catarina is on the pitch.",
+      "Santa Catarina enlisted with a technical brand: close control, midfield triangles, and link-up play into the final third. Orange on the legend means Santa Catarina is on the pitch.",
     region: "Southern Brazil",
     style: "Technical · Combinations · Between the lines",
+  },
+  {
+    name: "República Zapatista de Chiapas",
+    slug: "republica-zapatista-de-chiapas",
+    tagline: "Red shirts, highland fire",
+    summary:
+      "Chiapas enter the Cup in red — pressing from the front, fearless wide play, and a highland grit that turns every duel into a statement.",
+    about:
+      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands apart from Santa Catarina’s orange so the board never confuses the two. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
+    region: "Southern Mexico",
+    style: "Press · Wide · Intense",
+  },
+  {
+    name: "Baffin Island",
+    slug: "baffin-island",
+    tagline: "Teal from the ice edge",
+    summary:
+      "Baffin Island play cool and compact — teal kits, hard tackling in midfield, and a northern patience that waits for the right break.",
+    about:
+      "Baffin Island’s Cup project is built for long spells without the ball and sudden counters when space opens. Their teal color marks them clearly next to Greenland’s cyan. Organized, physical, and hard to rush.",
+    region: "Canadian Arctic",
+    style: "Compact · Counter · Physical",
   },
 ];
 

@@ -22,6 +22,8 @@ export const CUP_NATIONS = [
   { name: "Greenland", color: "#06b6d4" }, // cyan
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
   { name: "Santa Catarina", color: "#f97316" }, // orange
+  { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red
+  { name: "Baffin Island", color: "#14b8a6" }, // teal
 ] as const;
 
 export const CUP_COUNTRIES = CUP_NATIONS.map((n) => n.name);
