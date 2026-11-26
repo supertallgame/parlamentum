@@ -18,7 +18,8 @@ World Cup site for Parlamentum players — terminal football matches, admin-made
 
 ## What it does
 
-- **Home (`/`)**: watch live matches; **How does it work** → `/help`; **View players** → `/players`; **Credits** → `/credits`; **Register** → `/register`; enter a player code to open the desk.
+- **Home (`/`)**: watch live matches; **Nations** → `/countries`; **How does it work** → `/help`; **View players** → `/players`; **Credits** → `/credits`; **Register** → `/register`; enter a player code to open the desk.
+- **Nations (`/countries`)**: public showcase of every enlisted country — short story, color, squad size, avg OVR, W–D–L. Open `/countries/[slug]` for full about text, starting XI, player cards, and recent matches.
 - **Credits (`/credits`)**: Supertallgamer (developer / owner / founder / designer), Controlly (marketing system idea), Pronaldo_GOAT (stats system idea).
 - **Players (`/players`)**: public roster browse + filters. Stats are **admin-only** (no pay-to-win upgrades).
 - **Match room (`/match/[id]`)**: live terminal + pitch, public chat, and a **left ads rail**. Sponsors hit Advertise to open a saved admin chat (cookie `pwc_ad` — does not sign you out of player/admin). Early rate **180g / 180s** (**1g/s**, min **20g**, **20s = 20g**); at **10+ nations** scales to **270g / match** (**1.5g/s**, min **30g**, **20s = 30g**). Admin confirms payment (usually message **Supertallgamer** in Goiás, Brazil).

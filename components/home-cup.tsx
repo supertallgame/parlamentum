@@ -131,6 +131,13 @@ export function HomeCup() {
             variant="outline"
             className="border-white/20 bg-transparent text-white"
           >
+            <Link href="/countries">Nations</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
             <Link href="/players">View players</Link>
           </Button>
           <Button

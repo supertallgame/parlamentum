@@ -126,6 +126,13 @@ export function PlayersPublic() {
             variant="outline"
             className="border-white/20 bg-transparent text-white"
           >
+            <Link href="/countries">Nations</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
             <Link href="/help">How does it work</Link>
           </Button>
           <Button asChild className="bg-emerald-500 text-black hover:bg-emerald-400">
