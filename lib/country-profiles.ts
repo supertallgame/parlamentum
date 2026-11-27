@@ -87,9 +87,20 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     summary:
       "Chiapas enter the Cup in red — pressing from the front, fearless wide play, and a highland grit that turns every duel into a statement.",
     about:
-      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands clear of Republica de Lebron’s purple. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
+      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stays distinct from Republik Indonesia Timur’s orange and Republica de Lebron’s purple. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
     region: "Southern Mexico",
     style: "Press · Wide · Intense",
+  },
+  {
+    name: "Republik Indonesia Timur",
+    slug: "republik-indonesia-timur",
+    tagline: "Orange kits, eastern edge",
+    summary:
+      "Republik Indonesia Timur join the Cup in orange — wide bursts, island tempo, and a squad built to look nothing like Chiapas’s red on the board.",
+    about:
+      "Republik Indonesia Timur enlisted under president PAP_Nachumi. Orange marks them clearly next to Chiapas’s red so kits never blur in chat or on the terminal. Expect width, pace on the break, and a president filling the XI from the eastern archipelago.",
+    region: "Eastern Indonesia",
+    style: "Wide · Tempo · Counter",
   },
   {
     name: "Republic of Baffin Island",

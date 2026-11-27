@@ -10,7 +10,7 @@ export const CUP_NATIONS = [
   { name: "Vermont", color: "#10b981" }, // emerald
   { name: "Illinois", color: "#6366f1" }, // indigo
   { name: "Wisconsin", color: "#0ea5e9" }, // sky
-  { name: "Indonesia", color: "#ef4444" }, // red
+  { name: "Indonesia", color: "#f97316" }, // orange (align with RIT; Chiapas keeps red)
   { name: "Türkiye", color: "#f43f5e" }, // rose
   { name: "Kanata", color: "#dc2626" }, // crimson
   { name: "Germany", color: "#eab308" }, // gold
@@ -25,7 +25,8 @@ export const CUP_NATIONS = [
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
   { name: "Republica de Lebron", color: "#8b5cf6" }, // violet (devonfan; was Santa Catarina)
   { name: "Santa Catarina", color: "#8b5cf6" }, // violet (legacy alias)
-  { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red
+  { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red (keep)
+  { name: "Republik Indonesia Timur", color: "#f97316" }, // orange (was crimson; too close to Chiapas)
   { name: "Republic of Baffin Island", color: "#14b8a6" }, // teal (live name)
   { name: "Baffin Island", color: "#14b8a6" }, // teal (legacy alias)
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
@@ -49,6 +50,8 @@ const COLOR_ALIASES: Record<string, string> = {
   malaya: "Federation of Masraya",
   "federation of masraya": "Federation of Masraya",
   "republica zapatista de chiapas": "República Zapatista de Chiapas",
+  "republik indonesia timur": "Republik Indonesia Timur",
+  indonesia: "Republik Indonesia Timur",
   "santa catarina": "Republica de Lebron",
   "republica de lebron": "Republica de Lebron",
 };
