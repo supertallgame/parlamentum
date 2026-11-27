@@ -26,7 +26,9 @@ export const CUP_NATIONS = [
   { name: "Santa Catarina", color: "#8b5cf6" }, // violet (devonfan)
   { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red
   { name: "Baffin Island", color: "#14b8a6" }, // teal
+  { name: "Republic of Baffin Island", color: "#14b8a6" }, // teal (live rename)
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
+  { name: "Republic of Delaware", color: "#1e3a8a" }, // navy (older name)
 ] as const;
 
 export const CUP_COUNTRIES = CUP_NATIONS.map((n) => n.name);
@@ -37,6 +39,17 @@ const OFFICIAL_BY_LOWER = new Map(
   CUP_NATIONS.map((n) => [n.name.toLowerCase(), n.color as string]),
 );
 
+/** Alternate spellings / prior names that share a Cup color. */
+const COLOR_ALIASES: Record<string, string> = {
+  "republic of baffin island": "Baffin Island",
+  "baffin island": "Baffin Island",
+  "republic of delaware": "Great Republic of Delaware",
+  "great republic of delaware": "Great Republic of Delaware",
+  malaya: "Federation of Masraya",
+  "federation of masraya": "Federation of Masraya",
+  "republica zapatista de chiapas": "República Zapatista de Chiapas",
+};
+
 export function isCupCountry(value: string): value is CupCountry {
   return (CUP_COUNTRIES as readonly string[]).includes(value);
 }
@@ -45,7 +58,11 @@ export function isCupCountry(value: string): value is CupCountry {
 export function officialCountryColor(country: string): string | null {
   const key = country.trim().toLowerCase();
   if (!key) return null;
-  return OFFICIAL_BY_LOWER.get(key) ?? null;
+  const direct = OFFICIAL_BY_LOWER.get(key);
+  if (direct) return direct;
+  const aliasTarget = COLOR_ALIASES[key];
+  if (aliasTarget) return OFFICIAL_BY_LOWER.get(aliasTarget.toLowerCase()) ?? null;
+  return null;
 }
 
 /** All registry names (for selects), plus any extras passed in. */

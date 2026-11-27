@@ -1,0 +1,137 @@
+/**
+ * Live Parlamentum lookups (needs PARLAMENTUM_TOKEN on the host).
+ * Used to keep Cup country names aligned with in-game state names.
+ */
+
+export type LiveRegionState = {
+  regionSlug: string;
+  regionName: string;
+  stateId: string | null;
+  stateName: string | null;
+  stateColor: string | null;
+};
+
+const DEFAULT_BASE = "https://parlamentum.org";
+
+/** Region seeds for currently enlisted Cup nations. */
+export const ENLISTED_REGION_SEEDS: {
+  slug: string;
+  /** Cup / president country names that historically mapped here. */
+  aliases: string[];
+}[] = [
+  {
+    slug: "us-delaware",
+    aliases: ["Great Republic of Delaware", "Republic of Delaware", "Delaware"],
+  },
+  {
+    slug: "br-santa-catarina",
+    aliases: ["Santa Catarina"],
+  },
+  {
+    slug: "mx-chiapas",
+    aliases: ["República Zapatista de Chiapas", "Republica Zapatista de Chiapas"],
+  },
+  {
+    slug: "my-kuala-lumpur",
+    aliases: ["Federation of Masraya", "Malaya"],
+  },
+  {
+    slug: "my-selangor",
+    aliases: ["Federation of Masraya", "Malaya"],
+  },
+  {
+    slug: "ca-baffin-island",
+    aliases: ["Baffin Island", "Republic of Baffin Island"],
+  },
+  // Greenland region name often matches the state; slug variants tried at runtime
+  {
+    slug: "gl-greenland",
+    aliases: ["Greenland"],
+  },
+  {
+    slug: "dk-greenland",
+    aliases: ["Greenland"],
+  },
+  {
+    slug: "gl-nuuk",
+    aliases: ["Greenland"],
+  },
+];
+
+function apiBase(): string {
+  return (process.env.PARLAMENTUM_API_BASE || DEFAULT_BASE).replace(/\/$/, "");
+}
+
+function authHeaders(): HeadersInit | null {
+  const token = process.env.PARLAMENTUM_TOKEN?.trim();
+  if (!token) return null;
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/json",
+    "User-Agent": "ParlamentumCup/1.0",
+  };
+}
+
+export async function fetchRegionState(
+  slug: string,
+): Promise<LiveRegionState | null> {
+  const headers = authHeaders();
+  if (!headers) return null;
+  try {
+    const res = await fetch(`${apiBase()}/api/regions/${encodeURIComponent(slug)}`, {
+      headers,
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      name?: string;
+      slug?: string;
+      state?: { id?: string; name?: string; color?: string } | null;
+    };
+    return {
+      regionSlug: data.slug || slug,
+      regionName: data.name || slug,
+      stateId: data.state?.id ?? null,
+      stateName: data.state?.name ?? null,
+      stateColor: data.state?.color ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Pull live state names for enlisted region seeds. */
+export async function liveEnlistedStates(): Promise<LiveRegionState[]> {
+  const out: LiveRegionState[] = [];
+  const seen = new Set<string>();
+  for (const seed of ENLISTED_REGION_SEEDS) {
+    const row = await fetchRegionState(seed.slug);
+    if (!row?.stateName) continue;
+    const key = row.stateName.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
+}
+
+/**
+ * Map a Cup country name → live in-game state name when an alias seed matches.
+ * Returns null if unchanged or unknown.
+ */
+export async function resolveLiveCountryName(
+  cupCountry: string,
+): Promise<string | null> {
+  const key = cupCountry.trim().toLowerCase();
+  if (!key) return null;
+  for (const seed of ENLISTED_REGION_SEEDS) {
+    const aliases = seed.aliases.map((a) => a.toLowerCase());
+    if (!aliases.includes(key) && seed.slug !== key) continue;
+    const live = await fetchRegionState(seed.slug);
+    if (live?.stateName && live.stateName.trim().toLowerCase() !== key) {
+      return live.stateName.trim();
+    }
+    if (live?.stateName) return live.stateName.trim(); // confirm exact
+  }
+  return null;
+}
