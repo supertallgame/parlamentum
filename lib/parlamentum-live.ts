@@ -25,7 +25,7 @@ export const ENLISTED_REGION_SEEDS: {
   },
   {
     slug: "br-santa-catarina",
-    aliases: ["Santa Catarina"],
+    aliases: ["Republica de Lebron", "Santa Catarina"],
   },
   {
     slug: "mx-chiapas",

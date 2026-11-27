@@ -26,6 +26,22 @@ export async function POST() {
   const renames: { from: string; to: string; updated: Record<string, number> }[] =
     [];
 
+  // Confirmed live renames (applied even if a seed slug is missing).
+  const confirmed: { from: string; to: string }[] = [
+    { from: "Santa Catarina", to: "Republica de Lebron" },
+    { from: "Baffin Island", to: "Republic of Baffin Island" },
+  ];
+  for (const row of confirmed) {
+    const hasFrom = enlistedLower.has(row.from.toLowerCase());
+    const hasTo = enlistedLower.has(row.to.toLowerCase());
+    if (hasFrom && !hasTo) {
+      const { updated } = await renameCountryEverywhere(row.from, row.to);
+      enlistedLower.delete(row.from.toLowerCase());
+      enlistedLower.set(row.to.toLowerCase(), row.to);
+      renames.push({ from: row.from, to: row.to, updated });
+    }
+  }
+
   for (const seed of ENLISTED_REGION_SEEDS) {
     const live = await fetchRegionState(seed.slug);
     const liveName = live?.stateName?.trim() || null;

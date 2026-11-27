@@ -23,10 +23,11 @@ export const CUP_NATIONS = [
   { name: "Great Republic of Delaware", color: "#1e3a8a" }, // navy
   { name: "Greenland", color: "#06b6d4" }, // cyan
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
-  { name: "Santa Catarina", color: "#8b5cf6" }, // violet (devonfan)
+  { name: "Republica de Lebron", color: "#8b5cf6" }, // violet (devonfan; was Santa Catarina)
+  { name: "Santa Catarina", color: "#8b5cf6" }, // violet (legacy alias)
   { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red
-  { name: "Baffin Island", color: "#14b8a6" }, // teal
-  { name: "Republic of Baffin Island", color: "#14b8a6" }, // teal (live rename)
+  { name: "Republic of Baffin Island", color: "#14b8a6" }, // teal (live name)
+  { name: "Baffin Island", color: "#14b8a6" }, // teal (legacy alias)
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
   { name: "Republic of Delaware", color: "#1e3a8a" }, // navy (older name)
 ] as const;
@@ -41,13 +42,15 @@ const OFFICIAL_BY_LOWER = new Map(
 
 /** Alternate spellings / prior names that share a Cup color. */
 const COLOR_ALIASES: Record<string, string> = {
-  "republic of baffin island": "Baffin Island",
-  "baffin island": "Baffin Island",
+  "republic of baffin island": "Republic of Baffin Island",
+  "baffin island": "Republic of Baffin Island",
   "republic of delaware": "Great Republic of Delaware",
   "great republic of delaware": "Great Republic of Delaware",
   malaya: "Federation of Masraya",
   "federation of masraya": "Federation of Masraya",
   "republica zapatista de chiapas": "República Zapatista de Chiapas",
+  "santa catarina": "Republica de Lebron",
+  "republica de lebron": "Republica de Lebron",
 };
 
 export function isCupCountry(value: string): value is CupCountry {

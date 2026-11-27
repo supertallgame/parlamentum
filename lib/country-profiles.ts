@@ -59,13 +59,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     style: "Wide · Vertical · High tempo",
   },
   {
+    name: "Republica de Lebron",
+    slug: "republica-de-lebron",
+    tagline: "Southern coast, purple kits",
+    summary:
+      "Republica de Lebron (formerly Santa Catarina) join the Cup in violet — short combinations, clever movement between the lines, and coastal confidence under president devonfan.",
+    about:
+      "Republica de Lebron enlisted as Santa Catarina and later took their live in-game name. Technical midfield triangles and purple kits mark them on the board.",
+    region: "Southern Brazil",
+    style: "Technical · Combinations · Between the lines",
+  },
+  {
     name: "Santa Catarina",
     slug: "santa-catarina",
     tagline: "Southern coast, purple kits",
     summary:
-      "Santa Catarina join the Cup in violet — short combinations, clever movement between the lines, and a coastal confidence under president devonfan.",
+      "Legacy Cup label for Republica de Lebron — same nation, same purple kits under president devonfan.",
     about:
-      "Santa Catarina enlisted with a technical brand: close control, midfield triangles, and link-up play into the final third. Purple on the legend means Santa Catarina is on the pitch.",
+      "Santa Catarina was the enlistment name before the in-game rename to Republica de Lebron.",
     region: "Southern Brazil",
     style: "Technical · Combinations · Between the lines",
   },
@@ -76,18 +87,29 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     summary:
       "Chiapas enter the Cup in red — pressing from the front, fearless wide play, and a highland grit that turns every duel into a statement.",
     about:
-      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands clear of Santa Catarina’s purple. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
+      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands clear of Republica de Lebron’s purple. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
     region: "Southern Mexico",
     style: "Press · Wide · Intense",
+  },
+  {
+    name: "Republic of Baffin Island",
+    slug: "republic-of-baffin-island",
+    tagline: "Teal from the ice edge",
+    summary:
+      "Republic of Baffin Island play cool and compact — teal kits, hard tackling in midfield, and a northern patience that waits for the right break.",
+    about:
+      "The Republic of Baffin Island’s Cup project is built for long spells without the ball and sudden counters when space opens. Teal marks them clearly next to Greenland’s cyan.",
+    region: "Canadian Arctic",
+    style: "Compact · Counter · Physical",
   },
   {
     name: "Baffin Island",
     slug: "baffin-island",
     tagline: "Teal from the ice edge",
     summary:
-      "Baffin Island play cool and compact — teal kits, hard tackling in midfield, and a northern patience that waits for the right break.",
+      "Legacy Cup label for Republic of Baffin Island — same arctic nation in teal.",
     about:
-      "Baffin Island’s Cup project is built for long spells without the ball and sudden counters when space opens. Their teal color marks them clearly next to Greenland’s cyan. Organized, physical, and hard to rush.",
+      "Baffin Island was the short enlistment label before aligning to the live state name Republic of Baffin Island.",
     region: "Canadian Arctic",
     style: "Compact · Counter · Physical",
   },
