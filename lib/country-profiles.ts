@@ -61,11 +61,11 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
   {
     name: "Santa Catarina",
     slug: "santa-catarina",
-    tagline: "Southern coast, technical football",
+    tagline: "Southern coast, purple kits",
     summary:
-      "Santa Catarina join the Cup with orange kits and a technical brand — short combinations, clever movement between the lines, and a coastal confidence.",
+      "Santa Catarina join the Cup in violet — short combinations, clever movement between the lines, and a coastal confidence under president devonfan.",
     about:
-      "Santa Catarina enlisted with a technical brand: close control, midfield triangles, and link-up play into the final third. Orange on the legend means Santa Catarina is on the pitch.",
+      "Santa Catarina enlisted with a technical brand: close control, midfield triangles, and link-up play into the final third. Purple on the legend means Santa Catarina is on the pitch.",
     region: "Southern Brazil",
     style: "Technical · Combinations · Between the lines",
   },
@@ -76,7 +76,7 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     summary:
       "Chiapas enter the Cup in red — pressing from the front, fearless wide play, and a highland grit that turns every duel into a statement.",
     about:
-      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands apart from Santa Catarina’s orange so the board never confuses the two. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
+      "The República Zapatista de Chiapas brings intensity to the Parlamentum Cup. Their red nation color stands clear of Santa Catarina’s purple. Expect aggressive pressing, committed midfielders, and a president who wants the XI full.",
     region: "Southern Mexico",
     style: "Press · Wide · Intense",
   },
@@ -90,6 +90,17 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
       "Baffin Island’s Cup project is built for long spells without the ball and sudden counters when space opens. Their teal color marks them clearly next to Greenland’s cyan. Organized, physical, and hard to rush.",
     region: "Canadian Arctic",
     style: "Compact · Counter · Physical",
+  },
+  {
+    name: "Federation of Masraya",
+    slug: "federation-of-masraya",
+    tagline: "Amber federation, Malayan core",
+    summary:
+      "Federation of Masraya bring amber kits and a composed midfield — patient build-up from the peninsula, then sudden width when the press breaks.",
+    about:
+      "Federation of Masraya is the in-game Malayan federation on the Cup board. Amber keeps them distinct from Baffin’s teal and Delaware’s navy. Expect structured possession and a deep squad as the president fills the XI.",
+    region: "Malay Peninsula",
+    style: "Possession · Width · Structured",
   },
 ];
 

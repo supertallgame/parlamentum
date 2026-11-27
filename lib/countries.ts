@@ -2,9 +2,11 @@ import { NATION_COLORS } from "@/lib/colors";
 
 /**
  * Cup nations with an official color (must be from NATION_COLORS).
+ * Names should match the live Parlamentum state name when known.
  * Includes starter list + nations that have already enlisted.
  */
 export const CUP_NATIONS = [
+  // Starter seeds (region nicknames kept for selects; enlisted use exact in-game names)
   { name: "Vermont", color: "#10b981" }, // emerald
   { name: "Illinois", color: "#6366f1" }, // indigo
   { name: "Wisconsin", color: "#0ea5e9" }, // sky
@@ -17,13 +19,14 @@ export const CUP_NATIONS = [
   { name: "Malaya", color: "#f59e0b" }, // amber
   { name: "Texas", color: "#1e3a8a" }, // navy
   { name: "California", color: "#8b5cf6" }, // violet
-  // Enlisted
+  // Enlisted (exact in-game state names)
   { name: "Great Republic of Delaware", color: "#1e3a8a" }, // navy
   { name: "Greenland", color: "#06b6d4" }, // cyan
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
-  { name: "Santa Catarina", color: "#f97316" }, // orange
+  { name: "Santa Catarina", color: "#8b5cf6" }, // violet (devonfan)
   { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red
   { name: "Baffin Island", color: "#14b8a6" }, // teal
+  { name: "Federation of Masraya", color: "#f59e0b" }, // amber
 ] as const;
 
 export const CUP_COUNTRIES = CUP_NATIONS.map((n) => n.name);
