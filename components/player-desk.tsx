@@ -44,6 +44,7 @@ type MatchView = {
 export function PlayerDesk() {
   const router = useRouter();
   const [player, setPlayer] = useState<Player | null>(null);
+  const [alsoPresident, setAlsoPresident] = useState(false);
   const [revision, setRevision] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -51,6 +52,7 @@ export function PlayerDesk() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [choiceBusy, setChoiceBusy] = useState(false);
+  const [switchBusy, setSwitchBusy] = useState(false);
   const chatEnd = useRef<HTMLDivElement>(null);
 
   const kickOut = useCallback(async () => {
@@ -69,6 +71,7 @@ export function PlayerDesk() {
         return;
       }
       setPlayer(data.player);
+      setAlsoPresident(!!data.alsoPresident);
       setRevision(data.revision || "");
     }
     pullMe();
@@ -78,6 +81,26 @@ export function PlayerDesk() {
       clearInterval(t);
     };
   }, [kickOut]);
+
+  async function switchToPresident() {
+    setSwitchBusy(true);
+    setMsg("");
+    try {
+      const res = await fetch("/api/role/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: "president" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setMsg(data?.error || "Could not open president desk");
+        return;
+      }
+      router.push("/president");
+    } finally {
+      setSwitchBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!player) return;
@@ -214,14 +237,31 @@ export function PlayerDesk() {
             <span className="text-xs text-white/40">Live · {revision.slice(-8)}</span>
           </div>
         </div>
-        <Button
-          variant="outline"
-          className="border-white/20 bg-transparent text-white"
-          onClick={() => void kickOut()}
-        >
-          Sign out
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {alsoPresident && (
+            <Button
+              className="bg-violet-500 text-black hover:bg-violet-400"
+              disabled={switchBusy}
+              onClick={() => void switchToPresident()}
+            >
+              {switchBusy ? "Switching…" : "Switch to president"}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+            onClick={() => void kickOut()}
+          >
+            Sign out
+          </Button>
+        </div>
       </header>
+
+      {msg && (
+        <p className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-red-300">
+          {msg}
+        </p>
+      )}
 
       <section className="space-y-3">
         <h2 className="font-[family-name:var(--font-fraunces)] text-xl text-white">

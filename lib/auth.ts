@@ -190,6 +190,18 @@ export async function getPresidentSession(): Promise<PresidentRow | null> {
   return rows[0] ?? null;
 }
 
+async function establishPresidentSession(
+  president: PresidentRow,
+): Promise<PresidentRow> {
+  const token = sessionToken();
+  await sql(`update presidents set session_token = $1 where id = $2`, [
+    token,
+    president.id,
+  ]);
+  await setCookie(PRESIDENT_COOKIE, token);
+  return { ...president, session_token: token };
+}
+
 export async function loginPresidentByCode(
   code: string,
 ): Promise<PresidentRow> {
@@ -205,13 +217,77 @@ export async function loginPresidentByCode(
   const president = rows[0];
   if (!president) throw new Error("Wrong president code");
 
-  const token = sessionToken();
-  await sql(`update presidents set session_token = $1 where id = $2`, [
-    token,
-    president.id,
-  ]);
-  await setCookie(PRESIDENT_COOKIE, token);
-  return { ...president, session_token: token };
+  return establishPresidentSession(president);
+}
+
+/** Same Cup username as a player (case-insensitive). */
+export async function findPresidentByUsername(
+  username: string,
+): Promise<PresidentRow | null> {
+  const rows = await sql<PresidentRow>(
+    `select id, username, country, access_code, session_token,
+            created_at::text as created_at
+     from presidents where lower(username) = lower($1) limit 1`,
+    [username.trim()],
+  );
+  return rows[0] ?? null;
+}
+
+/** Same Cup username as a president (case-insensitive). */
+export async function findPlayerByUsername(
+  username: string,
+): Promise<PlayerRow | null> {
+  const rows = await sql<PlayerRow>(
+    `select ${PLAYER_SELECT} from players
+     where lower(username) = lower($1) limit 1`,
+    [username.trim()],
+  );
+  return rows[0] ?? null;
+}
+
+export async function playerHasPresidentRole(
+  username: string,
+): Promise<boolean> {
+  return (await findPresidentByUsername(username)) != null;
+}
+
+export async function presidentHasPlayerRole(
+  username: string,
+): Promise<boolean> {
+  const player = await findPlayerByUsername(username);
+  return !!player?.country;
+}
+
+/**
+ * Dual-role people (e.g. devonfan) can hop desks without re-entering codes.
+ * Requires an active session for the role they are leaving; signs into the
+ * other role when usernames match. Both cookies may stay active.
+ */
+export async function switchDeskRole(
+  to: "player" | "president",
+): Promise<{ player?: PlayerRow; president?: PresidentRow }> {
+  if (to === "president") {
+    const player = await getPlayerSession();
+    if (!player) throw new Error("Sign in as a player first");
+    const president = await findPresidentByUsername(player.username);
+    if (!president) {
+      throw new Error("No president account matches this username");
+    }
+    const signed = await establishPresidentSession(president);
+    return { president: signed };
+  }
+
+  const president = await getPresidentSession();
+  if (!president) throw new Error("Sign in as a president first");
+  const player = await findPlayerByUsername(president.username);
+  if (!player) {
+    throw new Error("No player account matches this username");
+  }
+  if (!player.country) {
+    throw new Error("Your player account has no country yet");
+  }
+  const signed = await establishPlayerSession(player);
+  return { player: signed };
 }
 
 export async function requireAdmin(): Promise<AdminRow> {

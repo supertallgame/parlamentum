@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,20 +36,24 @@ type MatchView = {
 const STORAGE_KEY = "pwc_president_remembered";
 
 export function PresidentDesk() {
+  const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [president, setPresident] = useState<President | null>(null);
+  const [alsoPlayer, setAlsoPlayer] = useState(false);
   const [roster, setRoster] = useState<Member[]>([]);
   const [matchLocked, setMatchLocked] = useState(false);
   const [matches, setMatches] = useState<MatchView[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [switchBusy, setSwitchBusy] = useState(false);
 
   const loadMe = useCallback(async () => {
     const res = await fetch("/api/president/me");
     const data = await res.json();
     if (data.president) {
       setPresident(data.president);
+      setAlsoPlayer(!!data.alsoPlayer);
       setRoster(data.roster || []);
       setMatchLocked(!!data.matchLocked);
       try {
@@ -61,6 +66,7 @@ export function PresidentDesk() {
       }
     } else {
       setPresident(null);
+      setAlsoPlayer(false);
       setRoster([]);
       setMatchLocked(false);
     }
@@ -125,7 +131,28 @@ export function PresidentDesk() {
       /* ignore */
     }
     setPresident(null);
+    setAlsoPlayer(false);
     setRoster([]);
+  }
+
+  async function switchToPlayer() {
+    setSwitchBusy(true);
+    setMsg("");
+    try {
+      const res = await fetch("/api/role/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: "player" }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setMsg(data?.error || "Could not open player desk");
+        return;
+      }
+      router.push("/player");
+    } finally {
+      setSwitchBusy(false);
+    }
   }
 
   async function place(memberId: string, position: string | null) {
@@ -226,13 +253,24 @@ export function PresidentDesk() {
             {matchLocked ? " · positions locked (match live)" : ""}
           </p>
         </div>
-        <Button
-          variant="outline"
-          className="border-white/20 bg-transparent text-white"
-          onClick={() => void logout()}
-        >
-          Sign out
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {alsoPlayer && (
+            <Button
+              className="bg-sky-500 text-black hover:bg-sky-400"
+              disabled={switchBusy}
+              onClick={() => void switchToPlayer()}
+            >
+              {switchBusy ? "Switching…" : "Switch to player"}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+            onClick={() => void logout()}
+          >
+            Sign out
+          </Button>
+        </div>
       </header>
 
       {msg && (
