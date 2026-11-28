@@ -135,6 +135,17 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     region: "Malay Peninsula",
     style: "Possession · Width · Structured",
   },
+  {
+    name: "Pernambuco",
+    slug: "pernambuco",
+    tagline: "Lime kits, northeast coast",
+    summary:
+      "Pernambuco enter the Cup in lime — quick transitions from the Recife coast, tight midfield fights, and a desk that wants the XI filled fast.",
+    about:
+      "Pernambuco enlisted under president Hugh-man. Lime kits keep them clear of Northern Mexico’s gold on the board. Expect coastal pace, stubborn defending in the middle third, and a Northeast Brazilian identity that grows with every new Cup player.",
+    region: "Northeast Brazil",
+    style: "Transitions · Compact · Coastal pace",
+  },
 ];
 
 const BY_NAME = new Map(
