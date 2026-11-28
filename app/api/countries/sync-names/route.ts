@@ -36,10 +36,18 @@ export async function POST() {
   }[] = [];
 
   // Confirmed live renames (applied even if a seed slug is missing).
+  // Cup-pinned names stay as branded labels even when a region seed differs.
   const confirmed: { from: string; to: string }[] = [
     { from: "Santa Catarina", to: "Republica de Lebron" },
+    {
+      from: "Federação Brasileira de Santa Catarina",
+      to: "Republica de Lebron",
+    },
     { from: "Greenland", to: UNITED_NORTHERN },
   ];
+  const pinnedCupNames = new Set(
+    ["Republica de Lebron", UNITED_NORTHERN].map((n) => n.toLowerCase()),
+  );
   for (const row of confirmed) {
     const hasFrom = enlistedLower.has(row.from.toLowerCase());
     const hasTo = enlistedLower.has(row.to.toLowerCase());
@@ -160,6 +168,17 @@ export async function POST() {
         liveName,
         matchedCup,
         action: "unlinked",
+      });
+      continue;
+    }
+
+    // Do not overwrite Cup-pinned brand names from region seed drift.
+    if (pinnedCupNames.has(matchedCup.toLowerCase())) {
+      checks.push({
+        slug: seed.slug,
+        liveName,
+        matchedCup,
+        action: "ok",
       });
       continue;
     }
