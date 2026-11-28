@@ -37,13 +37,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     style: "Compact · Counter · Set pieces",
   },
   {
+    name: "The Republic of Northern Islands",
+    slug: "the-republic-of-northern-islands",
+    tagline: "United Arctic under cyan",
+    summary:
+      "Cyan shirts from Greenland and Baffin, now one republic. The Republic of Northern Islands play patient football — aerial strength, long spells of control, and a calm tempo that freezes rushed opponents.",
+    about:
+      "Greenland and the Republic of Baffin Island united under Greenland’s president as The Republic of Northern Islands. Their Cup project stays physical in midfield, hard to break down, and dangerous when crosses find the box. Cyan marks the united northern side on the board.",
+    region: "Arctic North",
+    style: "Patient · Aerial · Physical",
+  },
+  {
     name: "Greenland",
     slug: "greenland",
-    tagline: "Ice-cool under pressure",
+    tagline: "United Arctic under cyan",
     summary:
-      "Cyan shirts from the far north. Greenland play patient football — long spells of control, aerial strength, and a calm tempo that freezes rushed opponents.",
+      "Legacy Cup label for The Republic of Northern Islands — Greenland’s name before the Baffin union.",
     about:
-      "Greenland’s Cup project is built around physical midfielders and a high defensive line when the moment is right. They enlist for the long haul: organized, hard to break down, and dangerous when crosses find the box. Their color on the board is cyan so you never miss them in the terminal.",
+      "Greenland enlisted first, then united with Baffin Island under the same president as The Republic of Northern Islands.",
     region: "Arctic North",
     style: "Patient · Aerial · Physical",
   },
@@ -105,24 +116,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
   {
     name: "Republic of Baffin Island",
     slug: "republic-of-baffin-island",
-    tagline: "Teal from the ice edge",
+    tagline: "United Arctic under cyan",
     summary:
-      "Republic of Baffin Island play cool and compact — teal kits, hard tackling in midfield, and a northern patience that waits for the right break.",
+      "Absorbed into The Republic of Northern Islands — former Baffin Cup label, now one cyan northern republic under Greenland’s president.",
     about:
-      "The Republic of Baffin Island’s Cup project is built for long spells without the ball and sudden counters when space opens. Teal marks them clearly next to Greenland’s cyan.",
-    region: "Canadian Arctic",
-    style: "Compact · Counter · Physical",
+      "Republic of Baffin Island enlisted separately, then united with Greenland as The Republic of Northern Islands.",
+    region: "Arctic North",
+    style: "Patient · Aerial · Physical",
   },
   {
     name: "Baffin Island",
     slug: "baffin-island",
-    tagline: "Teal from the ice edge",
+    tagline: "United Arctic under cyan",
     summary:
-      "Legacy Cup label for Republic of Baffin Island — same arctic nation in teal.",
+      "Legacy Cup label absorbed into The Republic of Northern Islands.",
     about:
-      "Baffin Island was the short enlistment label before aligning to the live state name Republic of Baffin Island.",
-    region: "Canadian Arctic",
-    style: "Compact · Counter · Physical",
+      "Baffin Island was the short enlistment label before Republic of Baffin Island, then the Arctic union under Greenland’s president.",
+    region: "Arctic North",
+    style: "Patient · Aerial · Physical",
   },
   {
     name: "Federation of Masraya",
@@ -131,7 +142,7 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     summary:
       "Federation of Masraya bring amber kits and a composed midfield — patient build-up from the peninsula, then sudden width when the press breaks.",
     about:
-      "Federation of Masraya is the in-game Malayan federation on the Cup board. Amber keeps them distinct from Baffin’s teal and Delaware’s navy. Expect structured possession and a deep squad as the president fills the XI.",
+      "Federation of Masraya is the in-game Malayan federation on the Cup board. Amber keeps them distinct from Northern Islands’ cyan and Delaware’s navy. Expect structured possession and a deep squad as the president fills the XI.",
     region: "Malay Peninsula",
     style: "Possession · Width · Structured",
   },
@@ -189,18 +200,40 @@ export function profileBySlug(slug: string): CountryProfile | null {
   return BY_SLUG.get(key) ?? null;
 }
 
+/** Prior Cup names that now resolve to a live enlisted nation. */
+const SLUG_NAME_ALIASES: Record<string, string> = {
+  greenland: "The Republic of Northern Islands",
+  "baffin-island": "The Republic of Northern Islands",
+  "republic-of-baffin-island": "The Republic of Northern Islands",
+};
+
 export function resolveCountryNameFromSlug(
   slug: string,
   enlistedNames: string[],
 ): string | null {
+  const want = slug.trim().toLowerCase();
+  const aliasTarget = SLUG_NAME_ALIASES[want];
+  if (aliasTarget) {
+    const hit = enlistedNames.find(
+      (n) => n.toLowerCase() === aliasTarget.toLowerCase(),
+    );
+    if (hit) return hit;
+  }
+
   const byProfile = profileBySlug(slug);
   if (byProfile) {
+    const aliasOf = SLUG_NAME_ALIASES[byProfile.slug];
+    if (aliasOf) {
+      const hit = enlistedNames.find(
+        (n) => n.toLowerCase() === aliasOf.toLowerCase(),
+      );
+      if (hit) return hit;
+    }
     const match = enlistedNames.find(
       (n) => n.toLowerCase() === byProfile.name.toLowerCase(),
     );
     return match ?? byProfile.name;
   }
-  const want = slug.trim().toLowerCase();
   for (const name of enlistedNames) {
     if (countrySlug(name) === want) return name;
   }

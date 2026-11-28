@@ -1,19 +1,22 @@
 import { err, json } from "@/lib/api";
-import { renameCountryEverywhere } from "@/lib/country-rename";
+import {
+  absorbCountryInto,
+  renameCountryEverywhere,
+} from "@/lib/country-rename";
 import {
   ENLISTED_REGION_SEEDS,
   fetchRegionState,
 } from "@/lib/parlamentum-live";
 import { listEnlistedCountryNames } from "@/lib/country-public";
 
+const UNITED_NORTHERN = "The Republic of Northern Islands";
+
 /**
  * Compare enlisted Cup countries to live Parlamentum state names
  * for known region seeds, and apply renames when they diverge.
  */
 export async function POST() {
-  if (!process.env.PARLAMENTUM_TOKEN?.trim()) {
-    return err("Parlamentum token not configured", 503);
-  }
+  const hasLiveToken = Boolean(process.env.PARLAMENTUM_TOKEN?.trim());
 
   const enlisted = await listEnlistedCountryNames();
   const enlistedLower = new Map(enlisted.map((n) => [n.toLowerCase(), n]));
@@ -21,15 +24,21 @@ export async function POST() {
     slug: string;
     liveName: string | null;
     matchedCup: string | null;
-    action: "ok" | "rename" | "missing" | "unlinked";
+    action: "ok" | "rename" | "missing" | "unlinked" | "absorb";
   }[] = [];
   const renames: { from: string; to: string; updated: Record<string, number> }[] =
     [];
+  const absorbs: {
+    from: string;
+    into: string;
+    deletedPresidents: number;
+    updated: Record<string, number>;
+  }[] = [];
 
   // Confirmed live renames (applied even if a seed slug is missing).
   const confirmed: { from: string; to: string }[] = [
     { from: "Santa Catarina", to: "Republica de Lebron" },
-    { from: "Baffin Island", to: "Republic of Baffin Island" },
+    { from: "Greenland", to: UNITED_NORTHERN },
   ];
   for (const row of confirmed) {
     const hasFrom = enlistedLower.has(row.from.toLowerCase());
@@ -40,6 +49,49 @@ export async function POST() {
       enlistedLower.set(row.to.toLowerCase(), row.to);
       renames.push({ from: row.from, to: row.to, updated });
     }
+  }
+
+  // Absorbed states: fold into the survivor and drop their president row.
+  const absorbInto: { from: string; into: string }[] = [
+    { from: "Republic of Baffin Island", into: UNITED_NORTHERN },
+    { from: "Baffin Island", into: UNITED_NORTHERN },
+  ];
+  for (const row of absorbInto) {
+    if (!enlistedLower.has(row.from.toLowerCase())) continue;
+    // Survivor must exist (or be created by a rename above).
+    if (!enlistedLower.has(row.into.toLowerCase())) {
+      // If only the absorbed name is enlisted, rename it instead of deleting.
+      const { updated } = await renameCountryEverywhere(row.from, row.into);
+      enlistedLower.delete(row.from.toLowerCase());
+      enlistedLower.set(row.into.toLowerCase(), row.into);
+      renames.push({ from: row.from, to: row.into, updated });
+      continue;
+    }
+    const result = await absorbCountryInto(row.from, row.into);
+    enlistedLower.delete(row.from.toLowerCase());
+    absorbs.push({
+      from: row.from,
+      into: row.into,
+      deletedPresidents: result.deletedPresidents,
+      updated: result.updated,
+    });
+    checks.push({
+      slug: "ca-baffin-island",
+      liveName: row.into,
+      matchedCup: row.from,
+      action: "absorb",
+    });
+  }
+
+  if (!hasLiveToken) {
+    return json({
+      ok: true,
+      enlistedBefore: enlisted,
+      checks,
+      renames,
+      absorbs,
+      liveSkipped: true,
+    });
   }
 
   for (const seed of ENLISTED_REGION_SEEDS) {
@@ -129,6 +181,7 @@ export async function POST() {
     enlistedBefore: enlisted,
     checks,
     renames,
+    absorbs,
   });
 }
 
@@ -145,9 +198,10 @@ export async function GET() {
       aliases: seed.aliases,
       regionName: live?.regionName ?? null,
       liveState: live?.stateName ?? null,
-      cupHit: seed.aliases.find((a) =>
-        enlisted.some((e) => e.toLowerCase() === a.toLowerCase()),
-      ) ?? null,
+      cupHit:
+        seed.aliases.find((a) =>
+          enlisted.some((e) => e.toLowerCase() === a.toLowerCase()),
+        ) ?? null,
     });
   }
   return json({ enlisted, checks });

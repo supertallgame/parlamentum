@@ -21,14 +21,15 @@ export const CUP_NATIONS = [
   { name: "California", color: "#8b5cf6" }, // violet
   // Enlisted (exact in-game state names)
   { name: "Great Republic of Delaware", color: "#1e3a8a" }, // navy
-  { name: "Greenland", color: "#06b6d4" }, // cyan
+  { name: "The Republic of Northern Islands", color: "#06b6d4" }, // cyan (Greenland+Baffin union)
+  { name: "Greenland", color: "#06b6d4" }, // cyan (legacy alias → Northern Islands)
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
   { name: "Republica de Lebron", color: "#8b5cf6" }, // violet (devonfan; was Santa Catarina)
   { name: "Santa Catarina", color: "#8b5cf6" }, // violet (legacy alias)
   { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red (keep)
   { name: "Republik Indonesia Timur", color: "#f97316" }, // orange (was crimson; too close to Chiapas)
-  { name: "Republic of Baffin Island", color: "#14b8a6" }, // teal (live name)
-  { name: "Baffin Island", color: "#14b8a6" }, // teal (legacy alias)
+  { name: "Republic of Baffin Island", color: "#06b6d4" }, // absorbed into Northern Islands
+  { name: "Baffin Island", color: "#06b6d4" }, // legacy alias → Northern Islands
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
   { name: "Pernambuco", color: "#84cc16" }, // lime (was gold; clash with Northern Mexico)
   { name: "República Federativa de Minas Gerais", color: "#6366f1" }, // indigo (was lime; clash with Pernambuco)
@@ -45,8 +46,10 @@ const OFFICIAL_BY_LOWER = new Map(
 
 /** Alternate spellings / prior names that share a Cup color. */
 const COLOR_ALIASES: Record<string, string> = {
-  "republic of baffin island": "Republic of Baffin Island",
-  "baffin island": "Republic of Baffin Island",
+  greenland: "The Republic of Northern Islands",
+  "the republic of northern islands": "The Republic of Northern Islands",
+  "republic of baffin island": "The Republic of Northern Islands",
+  "baffin island": "The Republic of Northern Islands",
   "republic of delaware": "Great Republic of Delaware",
   "great republic of delaware": "Great Republic of Delaware",
   malaya: "Federation of Masraya",

@@ -40,21 +40,22 @@ export const ENLISTED_REGION_SEEDS: {
     aliases: ["Federation of Masraya", "Malaya"],
   },
   {
+    slug: "gl-sermersooq-qaasuitsup",
+    aliases: [
+      "The Republic of Northern Islands",
+      "Greenland",
+      "Republic of Baffin Island",
+      "Baffin Island",
+    ],
+  },
+  {
     slug: "ca-baffin-island",
-    aliases: ["Baffin Island", "Republic of Baffin Island"],
-  },
-  // Greenland region name often matches the state; slug variants tried at runtime
-  {
-    slug: "gl-greenland",
-    aliases: ["Greenland"],
-  },
-  {
-    slug: "dk-greenland",
-    aliases: ["Greenland"],
-  },
-  {
-    slug: "gl-nuuk",
-    aliases: ["Greenland"],
+    aliases: [
+      "The Republic of Northern Islands",
+      "Republic of Baffin Island",
+      "Baffin Island",
+      "Greenland",
+    ],
   },
 ];
 
