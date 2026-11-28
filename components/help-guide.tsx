@@ -24,7 +24,17 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
     body: [
       "Watch live terminal matches and the match board.",
       "Enter a player code from an admin to open your player desk.",
-      "Presidents register a country; presidents and players use separate desks.",
+      "Use Nations for every enlisted country, Players for the public roster, and Credits for who built the Cup.",
+      "Presidents register a country; presidents and players use separate desks (some people are both).",
+    ],
+  },
+  {
+    id: "nations",
+    title: "Nations page",
+    body: [
+      "Open /countries to see every enlisted nation — color, short story, squad size, XI filled, average OVR, and W–D–L.",
+      "Open a nation for the full about text, starting XI, player cards, and recent matches.",
+      "Anyone can browse Nations; you do not need a player or president code.",
     ],
   },
   {
@@ -43,6 +53,7 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
       "Sign in with your player code on the home page.",
       "See your nation tag, stats card, cup chat, and live match terminals.",
       "When your field spot is chosen, pick A/B/C/D in the terminal.",
+      "If the same username is also a president, use Switch to president to open the president desk without re-entering codes.",
     ],
   },
   {
@@ -53,6 +64,7 @@ const SECTIONS: { id: string; title: string; body: string[] }[] = [
       "Place your nation’s players on field spots before kickoff.",
       "You can move people before/after matches — never while your country is live.",
       "OVR badges show each player’s overall.",
+      "If the same username is also a player, use Switch to player to hop to the player desk.",
     ],
   },
   {
@@ -111,8 +123,8 @@ export function HelpGuide() {
             How does it work?
           </h1>
           <p className="max-w-2xl text-sm text-white/65">
-            A short guide to every part of the Cup site — matches, desks, stats,
-            and advertising.
+            A short guide to every part of the Cup site — nations, desks,
+            matches, stats, and advertising.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -122,6 +134,13 @@ export function HelpGuide() {
             className="border-white/20 bg-transparent text-white"
           >
             <Link href="/">Home</Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            className="border-white/20 bg-transparent text-white"
+          >
+            <Link href="/countries">Nations</Link>
           </Button>
           <Button
             asChild
