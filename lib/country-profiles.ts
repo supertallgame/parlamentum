@@ -146,6 +146,17 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     region: "Northeast Brazil",
     style: "Transitions · Compact · Coastal pace",
   },
+  {
+    name: "República Federativa de Minas Gerais",
+    slug: "republica-federativa-de-minas-gerais",
+    tagline: "Indigo kits, highland steel",
+    summary:
+      "Minas Gerais join the Cup in indigo — solid midfield blocks, set-piece threat, and highland patience that waits for the right strike.",
+    about:
+      "The República Federativa de Minas Gerais enlisted under president Goldfisher. Indigo keeps them distinct from Pernambuco’s lime and Lebron’s purple. Expect disciplined shape, aerial duels, and a Cup project built like the interior: heavy when it needs to be, never flashy for its own sake.",
+    region: "Southeast Brazil",
+    style: "Solid · Set pieces · Highland patience",
+  },
 ];
 
 const BY_NAME = new Map(

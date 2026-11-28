@@ -31,6 +31,7 @@ export const CUP_NATIONS = [
   { name: "Baffin Island", color: "#14b8a6" }, // teal (legacy alias)
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
   { name: "Pernambuco", color: "#84cc16" }, // lime (was gold; clash with Northern Mexico)
+  { name: "República Federativa de Minas Gerais", color: "#6366f1" }, // indigo (was lime; clash with Pernambuco)
   { name: "Republic of Delaware", color: "#1e3a8a" }, // navy (older name)
 ] as const;
 
@@ -54,6 +55,9 @@ const COLOR_ALIASES: Record<string, string> = {
   "republik indonesia timur": "Republik Indonesia Timur",
   indonesia: "Republik Indonesia Timur",
   pernambuco: "Pernambuco",
+  "república federativa de minas gerais": "República Federativa de Minas Gerais",
+  "republica federativa de minas gerais": "República Federativa de Minas Gerais",
+  "minas gerais": "República Federativa de Minas Gerais",
   "santa catarina": "Republica de Lebron",
   "republica de lebron": "Republica de Lebron",
 };
