@@ -4,6 +4,7 @@ import {
   createChannelMessage,
   createForumThread,
   discordTokenConfigured,
+  discordProxy,
   getBotUser,
   getGuild,
   getGuildMember,
@@ -24,7 +25,7 @@ import {
  * Admin Discord bridge — guilds, channels, history, pins, threads, members, roles.
  * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads|members|member|search-members|roles|guild
  *   &guildId=... &channelId=... &userId=... &query=... &after=... &limit=50
- * POST { action: "send-message"|"create-thread", ... }
+ * POST { action: "send-message"|"create-thread"|"proxy", ... }
  *
  * Intents used via REST:
  * - Message Content → message bodies
@@ -288,5 +289,31 @@ export async function POST(req: Request) {
     });
   }
 
-  return err("Unknown action (send-message|create-thread)");
+  if (action === "proxy") {
+    const path = String(body.path || "").trim();
+    const method = String(body.method || "GET").trim().toUpperCase();
+    const payload = body.body;
+
+    if (!path) return err("path required");
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      return err("method must be GET, POST, PUT, PATCH, or DELETE");
+    }
+
+    const proxied = await discordProxy(path, {
+      method,
+      body:
+        payload == null || method === "GET"
+          ? undefined
+          : JSON.stringify(payload),
+    });
+    if (!proxied.ok) return err(proxied.error, proxied.status);
+    return json({
+      ok: true,
+      path,
+      method,
+      data: proxied.data,
+    });
+  }
+
+  return err("Unknown action (send-message|create-thread|proxy)");
 }

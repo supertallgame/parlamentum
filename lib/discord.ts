@@ -47,6 +47,28 @@ async function discordFetch<T>(
   }
 }
 
+export async function discordProxy<T = unknown>(
+  path: string,
+  init?: RequestInit,
+) {
+  const cleanPath = path.trim();
+  if (!cleanPath.startsWith("/")) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: "Discord path must start with /",
+    };
+  }
+  if (/^https?:\/\//i.test(cleanPath)) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: "Use a Discord API path, not a full URL",
+    };
+  }
+  return discordFetch<T>(cleanPath, init);
+}
+
 export type DiscordGuild = {
   id: string;
   name: string;
