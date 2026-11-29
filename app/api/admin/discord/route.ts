@@ -22,6 +22,7 @@ import {
 } from "@/lib/discord";
 import {
   backfillHistoricalReferrals,
+  reopenUnpaidReferrals,
   setupReferralSystem,
   syncDiscordReferrals,
 } from "@/lib/discord-referrals";
@@ -407,7 +408,17 @@ export async function POST(req: Request) {
     return json({ ok: true, created: filled.created });
   }
 
+  if (action === "reopen-unpaid-referrals") {
+    const reopened = await reopenUnpaidReferrals();
+    if (!reopened.ok) return err("Failed to reopen unpaid referrals", 502);
+    return json({
+      ok: true,
+      reopened: reopened.reopened,
+      tickets: reopened.tickets,
+    });
+  }
+
   return err(
-    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets|setup-referrals|sync-referrals|backfill-referrals)",
+    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets|setup-referrals|sync-referrals|backfill-referrals|reopen-unpaid-referrals)",
   );
 }

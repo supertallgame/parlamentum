@@ -287,7 +287,7 @@ export async function refreshReferralBoard() {
 
 /**
  * Credit invite uses that happened before referral tracking existed.
- * Marks them claimed (no gold tickets) so leaderboard totals are correct.
+ * Creates pending payout tickets so Owner / Founder can pay and click Done.
  */
 export async function backfillHistoricalReferrals() {
   const invitesRes = await listGuildInvites(CUP_GUILD_ID);
@@ -335,8 +335,8 @@ export async function backfillHistoricalReferrals() {
       const inviteeTag = displayMember(member);
       await sql(
         `insert into discord_referrals
-          (id, inviter_id, inviter_tag, invitee_id, invitee_tag, invite_code, status, reward_gold, claimed_at, claimed_by_id)
-         values ($1,$2,$3,$4,$5,$6,'claimed',$7, now(), 'historical-backfill')
+          (id, inviter_id, inviter_tag, invitee_id, invitee_tag, invite_code, status, reward_gold)
+         values ($1,$2,$3,$4,$5,$6,'pending',$7)
          on conflict (invitee_id) do nothing`,
         [
           referralId,
@@ -352,6 +352,14 @@ export async function backfillHistoricalReferrals() {
       usedByCode.set(inv.code, (usedByCode.get(inv.code) || 0) + 1);
       need -= 1;
       created += 1;
+
+      await createReferralTicket({
+        id: referralId,
+        inviterId,
+        inviterTag,
+        inviteeId,
+        inviteeTag,
+      });
     }
   }
 
@@ -360,6 +368,72 @@ export async function backfillHistoricalReferrals() {
   await refreshReferralBoard();
 
   return { ok: true as const, created };
+}
+
+/**
+ * Undo auto-claimed historical rows and open payout tickets.
+ * Use when gold was never paid but status was marked claimed.
+ */
+export async function reopenUnpaidReferrals() {
+  // All claimed rows — gold is only confirmed when Owner/Founder clicks Done after paying.
+  const rows = await sql<ReferralRow>(
+    `select id, inviter_id, inviter_tag, invitee_id, invitee_tag, invite_code,
+            status, ticket_channel_id, reward_gold, created_at::text as created_at
+     from discord_referrals
+     where status = 'claimed'
+     order by created_at asc`,
+  );
+
+  let reopened = 0;
+  let tickets = 0;
+  for (const row of rows) {
+    await sql(
+      `update discord_referrals
+       set status = 'pending', claimed_at = null, claimed_by_id = null
+       where id = $1`,
+      [row.id],
+    );
+    reopened += 1;
+
+    if (row.ticket_channel_id) {
+      // Existing ticket channel may already be closed/renamed; open a fresh one.
+      await sql(
+        `update discord_referrals set ticket_channel_id = null where id = $1`,
+        [row.id],
+      );
+    }
+
+    const ticket = await createReferralTicket({
+      id: row.id,
+      inviterId: row.inviter_id,
+      inviterTag: row.inviter_tag,
+      inviteeId: row.invitee_id,
+      inviteeTag: row.invitee_tag,
+    });
+    if (ticket.ok) tickets += 1;
+  }
+
+  // Also open tickets for any pending rows that somehow never got one.
+  const pendingMissing = await sql<ReferralRow>(
+    `select id, inviter_id, inviter_tag, invitee_id, invitee_tag, invite_code,
+            status, ticket_channel_id, reward_gold, created_at::text as created_at
+     from discord_referrals
+     where status = 'pending' and ticket_channel_id is null
+     order by created_at asc`,
+  );
+  for (const row of pendingMissing) {
+    const ticket = await createReferralTicket({
+      id: row.id,
+      inviterId: row.inviter_id,
+      inviterTag: row.inviter_tag,
+      inviteeId: row.invitee_id,
+      inviteeTag: row.invitee_tag,
+    });
+    if (ticket.ok) tickets += 1;
+  }
+
+  await refreshReferralBoard();
+  return { ok: true as const, reopened, tickets };
 }
 
 async function createReferralTicket(row: {
