@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getInteractionVerifyKey } from "@/lib/discord";
 import {
   InteractionResponseType,
@@ -11,7 +11,7 @@ import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
 import {
   markReferralDone,
   removeReferralTicketChannel,
-  runReferralSyncFromInteraction,
+  syncDiscordReferrals,
 } from "@/lib/discord-referrals";
 import {
   acceptPlayerApplication,
@@ -61,8 +61,16 @@ export async function POST(req: Request) {
   }
 
   if (interaction.type === InteractionType.PING) {
+    after(() => {
+      void syncDiscordReferrals();
+    });
     return jsonResponse({ type: InteractionResponseType.PONG });
   }
+
+  // Keep referral invite scanning warm/live alongside normal bot clicks.
+  after(() => {
+    void syncDiscordReferrals();
+  });
 
   if (interaction.type !== InteractionType.MESSAGE_COMPONENT) {
     return jsonResponse({
@@ -213,13 +221,6 @@ export async function POST(req: Request) {
       return response;
     }
 
-    if (customId === CUSTOM_IDS.referralSyncNow) {
-      const result = await runReferralSyncFromInteraction(interaction);
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: result,
-      });
-    }
   } catch (e) {
     return jsonResponse({
       type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,

@@ -70,7 +70,6 @@ export const CUSTOM_IDS = {
   applyAcceptPlayer: "apply_accept_player",
   applyDenyPlayer: "apply_deny_player",
   referralDone: "referral_done",
-  referralSyncNow: "referral_sync_now",
 } as const;
 
 export const APPLY_ROLES = {
