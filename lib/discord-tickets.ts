@@ -795,9 +795,9 @@ export async function closeFriendlyTicket(
     : null;
   const openerId = openerIdFromTopic(channel?.topic);
 
-  if (!isStaff(roles) && who.id !== openerId) {
+  if (!isStaff(roles)) {
     return {
-      content: "Only staff or the ticket opener can close this ticket.",
+      content: "Only Owner / Founder / Admin can close tickets.",
       flags: MessageFlags.EPHEMERAL,
     };
   }
