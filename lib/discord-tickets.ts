@@ -8,6 +8,12 @@ import {
   ROLE_OWNER,
   ROLE_PRESIDENT,
   STAFF_ROLE_IDS,
+  SUPPORT_CATEGORY_NAME,
+  SUPPORT_PANEL_CHANNEL_ID,
+  SUPPORT_PANEL_CHANNEL_NAME,
+  SUPPORT_TICKETS_CATEGORY_ID,
+  SUPPORT_TOPIC_PREFIX,
+  TEXT_CHANNELS_CATEGORY_ID,
   TICKET_CATEGORY_NAME,
   TICKET_TOPIC_PREFIX,
 } from "@/lib/discord-ticket-config";
@@ -87,34 +93,91 @@ export function isStaff(roles: string[]) {
   return hasAnyRole(roles, STAFF_ROLE_IDS);
 }
 
-function ticketChannelName(username: string) {
-  const clean = username
+function slugName(username: string) {
+  return username
     .toLowerCase()
     .replace(/[^a-z0-9-_]/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 80);
-  return `friendly-${clean || "ticket"}`.slice(0, 100);
 }
 
-async function resolveTicketsCategoryId(): Promise<
+function ticketChannelName(username: string) {
+  return `friendly-${slugName(username) || "ticket"}`.slice(0, 100);
+}
+
+function supportChannelName(username: string) {
+  return `support-${slugName(username) || "ticket"}`.slice(0, 100);
+}
+
+function openerIdFromTopic(topic: string | null | undefined): string {
+  const value = topic || "";
+  if (value.startsWith(TICKET_TOPIC_PREFIX)) {
+    return value.slice(TICKET_TOPIC_PREFIX.length);
+  }
+  if (value.startsWith(SUPPORT_TOPIC_PREFIX)) {
+    return value.slice(SUPPORT_TOPIC_PREFIX.length);
+  }
+  if (value.startsWith("closed:")) {
+    return value.slice("closed:".length);
+  }
+  return "";
+}
+
+async function resolveCategoryId(
+  preferredId: string,
+  categoryName: string,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (preferredId) return { ok: true, id: preferredId };
+
+  const channels = await listGuildChannels(CUP_GUILD_ID);
+  if (!channels.ok) return { ok: false, error: channels.error };
+
+  const existing = channels.data.find(
+    (c) => c.type === 4 && c.name?.toLowerCase() === categoryName.toLowerCase(),
+  );
+  if (existing) return { ok: true, id: existing.id };
+
+  const created = await createGuildChannel(CUP_GUILD_ID, {
+    name: categoryName,
+    type: 4,
+  });
+  if (!created.ok) return { ok: false, error: created.error };
+  return { ok: true, id: created.data.id };
+}
+
+async function resolveTicketsCategoryId() {
+  return resolveCategoryId(FRIENDLY_TICKETS_CATEGORY_ID, TICKET_CATEGORY_NAME);
+}
+
+async function resolveSupportCategoryId() {
+  return resolveCategoryId(SUPPORT_TICKETS_CATEGORY_ID, SUPPORT_CATEGORY_NAME);
+}
+
+async function resolveSupportPanelChannelId(): Promise<
   { ok: true; id: string } | { ok: false; error: string }
 > {
-  if (FRIENDLY_TICKETS_CATEGORY_ID) {
-    return { ok: true, id: FRIENDLY_TICKETS_CATEGORY_ID };
+  if (SUPPORT_PANEL_CHANNEL_ID) {
+    return { ok: true, id: SUPPORT_PANEL_CHANNEL_ID };
   }
 
   const channels = await listGuildChannels(CUP_GUILD_ID);
   if (!channels.ok) return { ok: false, error: channels.error };
 
   const existing = channels.data.find(
-    (c) => c.type === 4 && c.name?.toLowerCase() === TICKET_CATEGORY_NAME.toLowerCase(),
+    (c) =>
+      c.type === 0 &&
+      c.name?.toLowerCase() === SUPPORT_PANEL_CHANNEL_NAME &&
+      (c.parent_id === TEXT_CHANNELS_CATEGORY_ID || !c.parent_id),
   );
   if (existing) return { ok: true, id: existing.id };
 
   const created = await createGuildChannel(CUP_GUILD_ID, {
-    name: TICKET_CATEGORY_NAME,
-    type: 4,
+    name: SUPPORT_PANEL_CHANNEL_NAME,
+    type: 0,
+    parent_id: TEXT_CHANNELS_CATEGORY_ID,
+    topic:
+      "Open a private support ticket for Cup staff (Owner / Founder / Admin).",
   });
   if (!created.ok) return { ok: false, error: created.error };
   return { ok: true, id: created.data.id };
@@ -173,6 +236,53 @@ export async function setupFriendlyTicketPanel() {
     ok: true as const,
     categoryId: category.id,
     panelChannelId: FRIENDLY_PANEL_CHANNEL_ID,
+    messageId: panel.data.id,
+  };
+}
+
+export async function setupSupportTicketPanel() {
+  const category = await resolveSupportCategoryId();
+  if (!category.ok) return { ok: false as const, error: category.error };
+
+  const panelChannel = await resolveSupportPanelChannelId();
+  if (!panelChannel.ok) {
+    return { ok: false as const, error: panelChannel.error };
+  }
+
+  const panel = await createChannelMessageFull(panelChannel.id, {
+    embeds: [
+      {
+        title: "Support Desk",
+        description:
+          "Need help with the Cup, registration, codes, Discord roles, or anything else?\n\n" +
+          "• Anyone can open a **support ticket**\n" +
+          "• Ticket chat is private to **Owner**, **Founder**, **Admin**, and you\n" +
+          "• Staff can add extra people if needed",
+        color: 0x3b82f6,
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: "Open Support Ticket",
+            custom_id: CUSTOM_IDS.supportOpenTicket,
+            emoji: { name: "🛟" },
+          },
+        ],
+      },
+    ],
+  });
+
+  if (!panel.ok) return { ok: false as const, error: panel.error };
+
+  return {
+    ok: true as const,
+    categoryId: category.id,
+    panelChannelId: panelChannel.id,
     messageId: panel.data.id,
   };
 }
@@ -284,8 +394,108 @@ export async function openFriendlyTicket(
   };
 }
 
+export async function openSupportTicket(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number }> {
+  const who = actor(interaction);
+  if (!who.id) {
+    return {
+      content: "Could not identify your Discord account.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const guildId = interaction.guild_id || CUP_GUILD_ID;
+  const channels = await listGuildChannels(guildId);
+  if (!channels.ok) {
+    return {
+      content: `Could not list channels: ${channels.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const existing = channels.data.find((c) => {
+    if (c.type !== 0) return false;
+    const topic = c.topic || "";
+    return topic.startsWith(`${SUPPORT_TOPIC_PREFIX}${who.id}`);
+  });
+  if (existing) {
+    return {
+      content: `You already have an open support ticket: <#${existing.id}>`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const category = await resolveSupportCategoryId();
+  if (!category.ok) {
+    return {
+      content: `Could not prepare support category: ${category.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const bot = await getBotUser();
+  if (!bot.ok) {
+    return {
+      content: `Bot identity failed: ${bot.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const created = await createGuildChannel(guildId, {
+    name: supportChannelName(who.username),
+    type: 0,
+    parent_id: category.id,
+    topic: `${SUPPORT_TOPIC_PREFIX}${who.id}`,
+    permission_overwrites: ticketOverwrites({
+      guildId,
+      openerId: who.id,
+      botId: bot.data.id,
+    }),
+  });
+
+  if (!created.ok) {
+    return {
+      content: `Could not create support ticket: ${created.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  await createChannelMessageFull(created.data.id, {
+    content:
+      `Support ticket for <@${who.id}>\n` +
+      `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n\n` +
+      `Describe what you need help with. Staff will reply here.`,
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: "Add Member",
+            custom_id: CUSTOM_IDS.supportAddMember,
+          },
+          {
+            type: 2,
+            style: 4,
+            label: "Close Ticket",
+            custom_id: CUSTOM_IDS.supportCloseTicket,
+          },
+        ],
+      },
+    ],
+  });
+
+  return {
+    content: `Support ticket opened: <#${created.data.id}>`,
+    flags: MessageFlags.EPHEMERAL,
+  };
+}
+
 export async function beginAddMember(
   interaction: DiscordInteraction,
+  selectCustomId: string = CUSTOM_IDS.addMemberSelect,
 ): Promise<{ content?: string; flags?: number; components?: unknown[]; ok: boolean }> {
   if (!isStaff(memberRoles(interaction))) {
     return {
@@ -305,7 +515,7 @@ export async function beginAddMember(
         components: [
           {
             type: 5,
-            custom_id: CUSTOM_IDS.addMemberSelect,
+            custom_id: selectCustomId,
             placeholder: "Select a member",
             min_values: 1,
             max_values: 1,
@@ -371,9 +581,7 @@ export async function closeFriendlyTicket(
   const channel = channels.ok
     ? channels.data.find((c) => c.id === channelId)
     : null;
-  const openerId = (channel?.topic || "").startsWith(TICKET_TOPIC_PREFIX)
-    ? (channel?.topic || "").slice(TICKET_TOPIC_PREFIX.length)
-    : "";
+  const openerId = openerIdFromTopic(channel?.topic);
 
   if (!isStaff(roles) && who.id !== openerId) {
     return {

@@ -1,10 +1,15 @@
 /**
- * Friendly-match ticket config for Official Parlamentum Worldcup.
+ * Ticket config for Official Parlamentum Worldcup.
  * Override with env when needed; defaults match the live server.
  */
 
 export const CUP_GUILD_ID =
   process.env.DISCORD_GUILD_ID?.trim() || "1576329356001939567";
+
+/** Parent category for public lounge channels (chat, support, etc.). */
+export const TEXT_CHANNELS_CATEGORY_ID =
+  process.env.DISCORD_TEXT_CHANNELS_CATEGORY_ID?.trim() ||
+  "1576329357465493616";
 
 /** Public panel channel where presidents click Open Ticket. */
 export const FRIENDLY_PANEL_CHANNEL_ID =
@@ -13,7 +18,16 @@ export const FRIENDLY_PANEL_CHANNEL_ID =
 
 /** Optional: set after first setup; otherwise created as "Friendly Tickets". */
 export const FRIENDLY_TICKETS_CATEGORY_ID =
-  process.env.DISCORD_FRIENDLY_TICKETS_CATEGORY_ID?.trim() || "";
+  process.env.DISCORD_FRIENDLY_TICKETS_CATEGORY_ID?.trim() ||
+  "1576607922841059328";
+
+/** Optional: set after first setup; otherwise created/found as #support. */
+export const SUPPORT_PANEL_CHANNEL_ID =
+  process.env.DISCORD_SUPPORT_PANEL_CHANNEL_ID?.trim() || "";
+
+/** Optional: set after first setup; otherwise created as "Support Tickets". */
+export const SUPPORT_TICKETS_CATEGORY_ID =
+  process.env.DISCORD_SUPPORT_TICKETS_CATEGORY_ID?.trim() || "";
 
 export const ROLE_OWNER =
   process.env.DISCORD_ROLE_OWNER?.trim() || "1576331426088091730";
@@ -31,7 +45,15 @@ export const CUSTOM_IDS = {
   addMember: "friendly_add_member",
   addMemberSelect: "friendly_add_member_select",
   closeTicket: "friendly_close_ticket",
+  supportOpenTicket: "support_open_ticket",
+  supportAddMember: "support_add_member",
+  supportAddMemberSelect: "support_add_member_select",
+  supportCloseTicket: "support_close_ticket",
 } as const;
 
 export const TICKET_CATEGORY_NAME = "Friendly Tickets";
 export const TICKET_TOPIC_PREFIX = "friendly-opener:";
+
+export const SUPPORT_CATEGORY_NAME = "Support Tickets";
+export const SUPPORT_PANEL_CHANNEL_NAME = "support";
+export const SUPPORT_TOPIC_PREFIX = "support-opener:";

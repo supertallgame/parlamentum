@@ -12,8 +12,9 @@ import {
   addMemberToTicket,
   beginAddMember,
   closeFriendlyTicket,
-  removeTicketChannel,
   openFriendlyTicket,
+  openSupportTicket,
+  removeTicketChannel,
 } from "@/lib/discord-tickets";
 
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ function jsonResponse(data: unknown, status = 200) {
 
 /**
  * Discord Interactions Endpoint — responds to ticket buttons/selects.
- * Interactions Endpoint URL (already set on the app):
+ * Interactions Endpoint URL:
  *   https://parlamentum-cup.vercel.app/api/discord/interactions
  */
 export async function POST(req: Request) {
@@ -75,8 +76,23 @@ export async function POST(req: Request) {
       });
     }
 
-    if (customId === CUSTOM_IDS.addMember) {
-      const result = await beginAddMember(interaction);
+    if (customId === CUSTOM_IDS.supportOpenTicket) {
+      const result = await openSupportTicket(interaction);
+      return jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: result,
+      });
+    }
+
+    if (
+      customId === CUSTOM_IDS.addMember ||
+      customId === CUSTOM_IDS.supportAddMember
+    ) {
+      const selectId =
+        customId === CUSTOM_IDS.supportAddMember
+          ? CUSTOM_IDS.supportAddMemberSelect
+          : CUSTOM_IDS.addMemberSelect;
+      const result = await beginAddMember(interaction, selectId);
       if (!result.ok) {
         return jsonResponse({
           type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
@@ -96,7 +112,10 @@ export async function POST(req: Request) {
       });
     }
 
-    if (customId === CUSTOM_IDS.addMemberSelect) {
+    if (
+      customId === CUSTOM_IDS.addMemberSelect ||
+      customId === CUSTOM_IDS.supportAddMemberSelect
+    ) {
       const result = await addMemberToTicket(interaction);
       return jsonResponse({
         type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
@@ -104,7 +123,10 @@ export async function POST(req: Request) {
       });
     }
 
-    if (customId === CUSTOM_IDS.closeTicket) {
+    if (
+      customId === CUSTOM_IDS.closeTicket ||
+      customId === CUSTOM_IDS.supportCloseTicket
+    ) {
       const result = await closeFriendlyTicket(interaction);
       const { deleteChannelId, ...reply } = result;
       const response = jsonResponse({
@@ -112,7 +134,6 @@ export async function POST(req: Request) {
         data: reply,
       });
       if (deleteChannelId) {
-        // Best-effort cleanup after acknowledging the click.
         void (async () => {
           await new Promise((r) => setTimeout(r, 1200));
           await removeTicketChannel(deleteChannelId);
