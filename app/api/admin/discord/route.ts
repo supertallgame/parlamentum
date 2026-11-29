@@ -3,19 +3,30 @@ import { requireAdmin } from "@/lib/auth";
 import {
   discordTokenConfigured,
   getBotUser,
+  getGuild,
+  getGuildMember,
   listActiveThreads,
   listBotGuilds,
   listChannelMessages,
   listGuildChannels,
+  listGuildMembers,
+  listGuildRoles,
   listPinnedMessages,
   listPublicArchivedThreads,
+  searchGuildMembers,
+  summarizeMember,
   summarizeMessage,
 } from "@/lib/discord";
 
 /**
- * Admin Discord bridge — read guilds, channels, history, pins, threads.
- * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads
- *   &guildId=... &channelId=... &limit=50
+ * Admin Discord bridge — guilds, channels, history, pins, threads, members, roles.
+ * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads|members|member|search-members|roles|guild
+ *   &guildId=... &channelId=... &userId=... &query=... &after=... &limit=50
+ *
+ * Intents used via REST:
+ * - Message Content → message bodies
+ * - Server Members → member list / search
+ * Presence Intent is Gateway-only (no REST presence fetch on this bridge).
  */
 export async function GET(req: Request) {
   try {
@@ -32,6 +43,9 @@ export async function GET(req: Request) {
   const action = (url.searchParams.get("action") || "status").toLowerCase();
   const guildId = url.searchParams.get("guildId")?.trim() || "";
   const channelId = url.searchParams.get("channelId")?.trim() || "";
+  const userId = url.searchParams.get("userId")?.trim() || "";
+  const query = url.searchParams.get("query")?.trim() || "";
+  const after = url.searchParams.get("after")?.trim() || "";
   const limit = Number(url.searchParams.get("limit") || "50");
 
   if (action === "status") {
@@ -42,6 +56,11 @@ export async function GET(req: Request) {
     return json({
       ok: true,
       bot: { id: me.data.id, username: me.data.username },
+      intents: {
+        messageContent: "rest",
+        serverMembers: "rest",
+        presence: "gateway-only-not-bridged",
+      },
       guildCount: guilds.data.length,
       guilds: guilds.data.map((g) => ({
         id: g.id,
@@ -55,6 +74,24 @@ export async function GET(req: Request) {
     const guilds = await listBotGuilds();
     if (!guilds.ok) return err(guilds.error, guilds.status);
     return json({ ok: true, guilds: guilds.data });
+  }
+
+  if (action === "guild") {
+    if (!guildId) return err("guildId required");
+    const guild = await getGuild(guildId);
+    if (!guild.ok) return err(guild.error, guild.status);
+    return json({
+      ok: true,
+      guild: {
+        id: guild.data.id,
+        name: guild.data.name,
+        ownerId: guild.data.owner_id,
+        description: guild.data.description ?? null,
+        memberCount: guild.data.approximate_member_count ?? null,
+        /** Approximate online count when Discord returns it (not live presence stream). */
+        presenceCount: guild.data.approximate_presence_count ?? null,
+      },
+    });
   }
 
   if (action === "channels") {
@@ -133,7 +170,55 @@ export async function GET(req: Request) {
     });
   }
 
+  if (action === "members") {
+    if (!guildId) return err("guildId required");
+    const members = await listGuildMembers(guildId, limit, after || undefined);
+    if (!members.ok) return err(members.error, members.status);
+    return json({
+      ok: true,
+      members: members.data.map(summarizeMember),
+      nextAfter: members.data.at(-1)?.user?.id ?? null,
+    });
+  }
+
+  if (action === "member") {
+    if (!guildId || !userId) return err("guildId and userId required");
+    const member = await getGuildMember(guildId, userId);
+    if (!member.ok) return err(member.error, member.status);
+    return json({ ok: true, member: summarizeMember(member.data) });
+  }
+
+  if (action === "search-members") {
+    if (!guildId || !query) return err("guildId and query required");
+    const members = await searchGuildMembers(guildId, query, limit);
+    if (!members.ok) return err(members.error, members.status);
+    return json({
+      ok: true,
+      members: members.data.map(summarizeMember),
+    });
+  }
+
+  if (action === "roles") {
+    if (!guildId) return err("guildId required");
+    const roles = await listGuildRoles(guildId);
+    if (!roles.ok) return err(roles.error, roles.status);
+    return json({
+      ok: true,
+      roles: roles.data
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          position: r.position,
+          managed: r.managed,
+          mentionable: r.mentionable,
+          permissions: r.permissions,
+          color: r.color,
+        }))
+        .sort((a, b) => b.position - a.position),
+    });
+  }
+
   return err(
-    "Unknown action (status|guilds|channels|messages|pins|threads|archived-threads)",
+    "Unknown action (status|guilds|guild|channels|messages|pins|threads|archived-threads|members|member|search-members|roles)",
   );
 }

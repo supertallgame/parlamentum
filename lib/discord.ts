@@ -84,6 +84,34 @@ export type DiscordThread = {
   last_message_id?: string | null;
 };
 
+export type DiscordUser = {
+  id: string;
+  username: string;
+  global_name?: string | null;
+  bot?: boolean;
+  discriminator?: string;
+};
+
+export type DiscordMember = {
+  user?: DiscordUser;
+  nick?: string | null;
+  roles: string[];
+  joined_at: string;
+  premium_since?: string | null;
+  pending?: boolean;
+  communication_disabled_until?: string | null;
+};
+
+export type DiscordRole = {
+  id: string;
+  name: string;
+  permissions: string;
+  position: number;
+  mentionable: boolean;
+  managed: boolean;
+  color: number;
+};
+
 /** Guilds this bot is in. */
 export async function listBotGuilds() {
   return discordFetch<DiscordGuild[]>("/users/@me/guilds?with_counts=true");
@@ -128,6 +156,79 @@ export async function getBotUser() {
   return discordFetch<{ id: string; username: string; discriminator: string }>(
     "/users/@me",
   );
+}
+
+/** Full guild object (roles, approximate counts, etc.). */
+export async function getGuild(guildId: string) {
+  return discordFetch<{
+    id: string;
+    name: string;
+    owner_id: string;
+    description?: string | null;
+    approximate_member_count?: number;
+    approximate_presence_count?: number;
+    roles?: DiscordRole[];
+  }>(`/guilds/${encodeURIComponent(guildId)}?with_counts=true`);
+}
+
+/**
+ * List guild members (needs Server Members Intent for larger guilds).
+ * Discord returns at most 1000 per request; pass `after` to page.
+ */
+export async function listGuildMembers(
+  guildId: string,
+  limit = 100,
+  after?: string,
+) {
+  const n = Math.min(Math.max(limit, 1), 1000);
+  const q = new URLSearchParams({ limit: String(n) });
+  if (after) q.set("after", after);
+  return discordFetch<DiscordMember[]>(
+    `/guilds/${encodeURIComponent(guildId)}/members?${q}`,
+  );
+}
+
+export async function getGuildMember(guildId: string, userId: string) {
+  return discordFetch<DiscordMember>(
+    `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`,
+  );
+}
+
+/** Search members by username/nick (needs Server Members Intent). */
+export async function searchGuildMembers(
+  guildId: string,
+  query: string,
+  limit = 25,
+) {
+  const n = Math.min(Math.max(limit, 1), 100);
+  const q = new URLSearchParams({
+    query: query.trim(),
+    limit: String(n),
+  });
+  return discordFetch<DiscordMember[]>(
+    `/guilds/${encodeURIComponent(guildId)}/members/search?${q}`,
+  );
+}
+
+export async function listGuildRoles(guildId: string) {
+  return discordFetch<DiscordRole[]>(
+    `/guilds/${encodeURIComponent(guildId)}/roles`,
+  );
+}
+
+export function summarizeMember(m: DiscordMember) {
+  const u = m.user;
+  return {
+    id: u?.id ?? null,
+    username: u?.username ?? null,
+    displayName: m.nick || u?.global_name || u?.username || null,
+    bot: Boolean(u?.bot),
+    nick: m.nick ?? null,
+    roles: m.roles,
+    joinedAt: m.joined_at,
+    premiumSince: m.premium_since ?? null,
+    timedOutUntil: m.communication_disabled_until ?? null,
+  };
 }
 
 /** Normalize a Discord message for Cup admin responses. */
