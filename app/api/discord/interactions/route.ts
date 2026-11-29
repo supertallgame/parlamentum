@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getInteractionVerifyKey } from "@/lib/discord";
 import {
   InteractionResponseType,
@@ -12,32 +12,22 @@ import {
   addMemberToTicket,
   beginAddMember,
   closeFriendlyTicket,
-  finishDeferred,
-  openFriendlyTicket,
   removeTicketChannel,
+  openFriendlyTicket,
 } from "@/lib/discord-tickets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 function jsonResponse(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
 }
 
-function deferEphemeral() {
-  return jsonResponse({
-    type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE,
-    data: { flags: MessageFlags.EPHEMERAL },
-  });
-}
-
 /**
  * Discord Interactions Endpoint — responds to ticket buttons/selects.
- * Set in Discord Developer Portal → General Information →
- * Interactions Endpoint URL:
+ * Interactions Endpoint URL (already set on the app):
  *   https://parlamentum-cup.vercel.app/api/discord/interactions
- *
- * No Gateway required. Discord POSTs here when users click components.
  */
 export async function POST(req: Request) {
   const signature = req.headers.get("x-signature-ed25519") || "";
@@ -76,54 +66,71 @@ export async function POST(req: Request) {
 
   const customId = interaction.data?.custom_id || "";
 
-  if (customId === CUSTOM_IDS.openTicket) {
-    after(async () => {
+  try {
+    if (customId === CUSTOM_IDS.openTicket) {
       const result = await openFriendlyTicket(interaction);
-      await finishDeferred(interaction, result);
-    });
-    return deferEphemeral();
-  }
+      return jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: result,
+      });
+    }
 
-  if (customId === CUSTOM_IDS.addMember) {
-    const result = await beginAddMember(interaction);
-    if (!result.ok) {
+    if (customId === CUSTOM_IDS.addMember) {
+      const result = await beginAddMember(interaction);
+      if (!result.ok) {
+        return jsonResponse({
+          type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+          data: {
+            content: result.content,
+            flags: result.flags,
+          },
+        });
+      }
       return jsonResponse({
         type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
         data: {
           content: result.content,
           flags: result.flags,
+          components: result.components,
         },
       });
     }
+
+    if (customId === CUSTOM_IDS.addMemberSelect) {
+      const result = await addMemberToTicket(interaction);
+      return jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: result,
+      });
+    }
+
+    if (customId === CUSTOM_IDS.closeTicket) {
+      const result = await closeFriendlyTicket(interaction);
+      const { deleteChannelId, ...reply } = result;
+      const response = jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: reply,
+      });
+      if (deleteChannelId) {
+        // Best-effort cleanup after acknowledging the click.
+        void (async () => {
+          await new Promise((r) => setTimeout(r, 1200));
+          await removeTicketChannel(deleteChannelId);
+        })();
+      }
+      return response;
+    }
+  } catch (e) {
     return jsonResponse({
       type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
       data: {
-        content: result.content,
-        flags: result.flags,
-        components: result.components,
+        content:
+          e instanceof Error
+            ? `Ticket action failed: ${e.message}`
+            : "Ticket action failed.",
+        flags: MessageFlags.EPHEMERAL,
       },
     });
-  }
-
-  if (customId === CUSTOM_IDS.addMemberSelect) {
-    after(async () => {
-      const result = await addMemberToTicket(interaction);
-      await finishDeferred(interaction, result);
-    });
-    return deferEphemeral();
-  }
-
-  if (customId === CUSTOM_IDS.closeTicket) {
-    after(async () => {
-      const result = await closeFriendlyTicket(interaction);
-      const { deleteChannelId, ...reply } = result;
-      await finishDeferred(interaction, reply);
-      if (deleteChannelId) {
-        await new Promise((r) => setTimeout(r, 1500));
-        await removeTicketChannel(deleteChannelId);
-      }
-    });
-    return deferEphemeral();
   }
 
   return jsonResponse({

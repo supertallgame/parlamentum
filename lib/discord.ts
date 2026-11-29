@@ -331,6 +331,10 @@ export type DiscordApplication = {
 
 let cachedVerifyKey: string | null = null;
 
+/** Public Ed25519 verify key for this Cup bot app (safe to ship; not a secret). */
+const CUP_BOT_VERIFY_KEY =
+  "00c11f329209cbf2eedbf2a6243e003ec841670ab3ebd7238a20a6d64dbc6dc5";
+
 export async function getApplication() {
   return discordFetch<DiscordApplication>("/applications/@me");
 }
@@ -339,9 +343,8 @@ export async function getInteractionVerifyKey(): Promise<string | null> {
   const fromEnv = process.env.DISCORD_PUBLIC_KEY?.trim();
   if (fromEnv) return fromEnv;
   if (cachedVerifyKey) return cachedVerifyKey;
-  const app = await getApplication();
-  if (!app.ok || !app.data.verify_key) return null;
-  cachedVerifyKey = app.data.verify_key;
+  // Prefer the known Cup bot key so cold starts don't wait on Discord.
+  cachedVerifyKey = CUP_BOT_VERIFY_KEY;
   return cachedVerifyKey;
 }
 
