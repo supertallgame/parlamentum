@@ -69,6 +69,7 @@ export const CUSTOM_IDS = {
   applyCloseTicket: "apply_close_ticket",
   applyAcceptPlayer: "apply_accept_player",
   applyDenyPlayer: "apply_deny_player",
+  referralDone: "referral_done",
 } as const;
 
 export const APPLY_ROLES = {
@@ -101,3 +102,13 @@ export const SUPPORT_TOPIC_PREFIX = "support-opener:";
 export const APPLY_CATEGORY_NAME = "Apply Tickets";
 export const APPLY_PANEL_CHANNEL_NAME = "apply";
 export const APPLY_TOPIC_PREFIX = "apply-opener:";
+
+export const REFERRAL_CATEGORY_NAME = "Referral Tickets";
+export const REFERRAL_PANEL_CHANNEL_NAME = "referrals";
+export const REFERRAL_TOPIC_PREFIX = "referral:";
+export const REFERRAL_REWARD_GOLD = 20;
+
+export const REFERRAL_TICKETS_CATEGORY_ID =
+  process.env.DISCORD_REFERRAL_TICKETS_CATEGORY_ID?.trim() || "";
+export const REFERRAL_PANEL_CHANNEL_ID =
+  process.env.DISCORD_REFERRAL_PANEL_CHANNEL_ID?.trim() || "";

@@ -21,6 +21,10 @@ import {
   summarizeMessage,
 } from "@/lib/discord";
 import {
+  setupReferralSystem,
+  syncDiscordReferrals,
+} from "@/lib/discord-referrals";
+import {
   refreshOpenPlayerApplyTickets,
   setupApplyTicketPanel,
   setupFriendlyTicketPanel,
@@ -371,7 +375,32 @@ export async function POST(req: Request) {
     });
   }
 
+  if (action === "setup-referrals") {
+    const setup = await setupReferralSystem();
+    if (!setup.ok) return err(setup.error, 502);
+    return json({
+      ok: true,
+      categoryId: setup.categoryId,
+      panelChannelId: setup.panelChannelId,
+      messageId: setup.messageId,
+      primedMembers: setup.primedMembers,
+      primedInvites: setup.primedInvites,
+    });
+  }
+
+  if (action === "sync-referrals") {
+    const synced = await syncDiscordReferrals();
+    if (!synced.ok) return err(synced.error, 502);
+    return json({
+      ok: true,
+      created: synced.created,
+      seenMembers: synced.seenMembers,
+      inviteCount: synced.inviteCount,
+      primed: synced.primed,
+    });
+  }
+
   return err(
-    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets)",
+    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets|setup-referrals|sync-referrals)",
   );
 }

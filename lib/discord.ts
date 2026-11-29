@@ -274,6 +274,23 @@ export async function listGuildRoles(guildId: string) {
   );
 }
 
+export type DiscordInvite = {
+  code: string;
+  uses?: number | null;
+  max_uses?: number | null;
+  temporary?: boolean;
+  created_at?: string;
+  inviter?: DiscordUser | null;
+  channel?: { id: string; name?: string } | null;
+};
+
+/** Requires Manage Guild (bot already has Administrator on Cup server). */
+export async function listGuildInvites(guildId: string) {
+  return discordFetch<DiscordInvite[]>(
+    `/guilds/${encodeURIComponent(guildId)}/invites`,
+  );
+}
+
 export function summarizeMember(m: DiscordMember) {
   const u = m.user;
   return {

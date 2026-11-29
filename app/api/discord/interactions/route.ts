@@ -9,6 +9,10 @@ import {
 } from "@/lib/discord-interactions";
 import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
 import {
+  markReferralDone,
+  removeReferralTicketChannel,
+} from "@/lib/discord-referrals";
+import {
   acceptPlayerApplication,
   addMemberToTicket,
   applyRoleFromCustomId,
@@ -187,6 +191,22 @@ export async function POST(req: Request) {
         void (async () => {
           await new Promise((r) => setTimeout(r, 1500));
           await removeTicketChannel(deleteChannelId);
+        })();
+      }
+      return response;
+    }
+
+    if (customId === CUSTOM_IDS.referralDone) {
+      const result = await markReferralDone(interaction);
+      const { deleteChannelId, ...reply } = result;
+      const response = jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: reply,
+      });
+      if (deleteChannelId) {
+        void (async () => {
+          await new Promise((r) => setTimeout(r, 1500));
+          await removeReferralTicketChannel(deleteChannelId);
         })();
       }
       return response;
