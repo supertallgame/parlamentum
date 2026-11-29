@@ -21,6 +21,7 @@ import {
   summarizeMessage,
 } from "@/lib/discord";
 import {
+  refreshOpenPlayerApplyTickets,
   setupApplyTicketPanel,
   setupFriendlyTicketPanel,
   setupSupportTicketPanel,
@@ -359,7 +360,18 @@ export async function POST(req: Request) {
     });
   }
 
+  if (action === "refresh-player-apply-tickets") {
+    const refreshed = await refreshOpenPlayerApplyTickets();
+    if (!refreshed.ok) return err(refreshed.error, 502);
+    return json({
+      ok: true,
+      count: refreshed.count,
+      updated: refreshed.updated,
+      failed: refreshed.failed,
+    });
+  }
+
   return err(
-    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets)",
+    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets)",
   );
 }

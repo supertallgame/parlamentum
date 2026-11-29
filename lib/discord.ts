@@ -402,6 +402,29 @@ export async function createChannelMessageFull(
   );
 }
 
+export async function editChannelMessage(
+  channelId: string,
+  messageId: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordCreatedMessage>(
+    `/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
+
+/** Assign a role to a guild member (bot needs Manage Roles / Administrator). */
+export async function addGuildMemberRole(
+  guildId: string,
+  userId: string,
+  roleId: string,
+) {
+  return discordFetch<null>(
+    `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+    { method: "PUT" },
+  );
+}
+
 export async function interactionFollowup(
   applicationId: string,
   interactionToken: string,

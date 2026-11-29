@@ -9,10 +9,12 @@ import {
 } from "@/lib/discord-interactions";
 import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
 import {
+  acceptPlayerApplication,
   addMemberToTicket,
   applyRoleFromCustomId,
   beginAddMember,
   closeFriendlyTicket,
+  denyPlayerApplication,
   openApplyTicket,
   openFriendlyTicket,
   openSupportTicket,
@@ -152,6 +154,38 @@ export async function POST(req: Request) {
       if (deleteChannelId) {
         void (async () => {
           await new Promise((r) => setTimeout(r, 1200));
+          await removeTicketChannel(deleteChannelId);
+        })();
+      }
+      return response;
+    }
+
+    if (customId === CUSTOM_IDS.applyAcceptPlayer) {
+      const result = await acceptPlayerApplication(interaction);
+      const { deleteChannelId, ...reply } = result;
+      const response = jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: reply,
+      });
+      if (deleteChannelId) {
+        void (async () => {
+          await new Promise((r) => setTimeout(r, 1500));
+          await removeTicketChannel(deleteChannelId);
+        })();
+      }
+      return response;
+    }
+
+    if (customId === CUSTOM_IDS.applyDenyPlayer) {
+      const result = await denyPlayerApplication(interaction);
+      const { deleteChannelId, ...reply } = result;
+      const response = jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: reply,
+      });
+      if (deleteChannelId) {
+        void (async () => {
+          await new Promise((r) => setTimeout(r, 1500));
           await removeTicketChannel(deleteChannelId);
         })();
       }

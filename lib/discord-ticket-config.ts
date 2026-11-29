@@ -47,6 +47,8 @@ export const ROLE_ADMIN =
   process.env.DISCORD_ROLE_ADMIN?.trim() || "1576331562327482548";
 export const ROLE_PRESIDENT =
   process.env.DISCORD_ROLE_PRESIDENT?.trim() || "1576331536284913814";
+export const ROLE_PLAYER =
+  process.env.DISCORD_ROLE_PLAYER?.trim() || "1576333747664461875";
 
 export const STAFF_ROLE_IDS = [ROLE_OWNER, ROLE_FOUNDER, ROLE_ADMIN] as const;
 
@@ -65,6 +67,8 @@ export const CUSTOM_IDS = {
   applyAddMember: "apply_add_member",
   applyAddMemberSelect: "apply_add_member_select",
   applyCloseTicket: "apply_close_ticket",
+  applyAcceptPlayer: "apply_accept_player",
+  applyDenyPlayer: "apply_deny_player",
 } as const;
 
 export const APPLY_ROLES = {

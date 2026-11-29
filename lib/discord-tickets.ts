@@ -12,6 +12,7 @@ import {
   ROLE_ADMIN,
   ROLE_FOUNDER,
   ROLE_OWNER,
+  ROLE_PLAYER,
   ROLE_PRESIDENT,
   STAFF_ROLE_IDS,
   SUPPORT_CATEGORY_NAME,
@@ -25,12 +26,15 @@ import {
   type ApplyRoleId,
 } from "@/lib/discord-ticket-config";
 import {
+  addGuildMemberRole,
   createChannelMessageFull,
   createGuildChannel,
   deleteChannel,
+  editChannelMessage,
   editChannelPermissions,
   getBotUser,
   interactionEditOriginal,
+  listChannelMessages,
   listGuildChannels,
   modifyChannel,
   type DiscordPermissionOverwrite,
@@ -98,6 +102,72 @@ export function isPresident(roles: string[]) {
 
 export function isStaff(roles: string[]) {
   return hasAnyRole(roles, STAFF_ROLE_IDS);
+}
+
+/** Presidents (and Cup staff) can accept/deny player applications. */
+export function canDecidePlayerApply(roles: string[]) {
+  return roles.includes(ROLE_PRESIDENT) || isStaff(roles);
+}
+
+function applyTicketControls(role: ApplyRoleId) {
+  const rows: unknown[] = [
+    {
+      type: 1,
+      components: [
+        {
+          type: 2,
+          style: 1,
+          label: "Add Member",
+          custom_id: CUSTOM_IDS.applyAddMember,
+        },
+        {
+          type: 2,
+          style: 4,
+          label: "Close Ticket",
+          custom_id: CUSTOM_IDS.applyCloseTicket,
+        },
+      ],
+    },
+  ];
+
+  if (role === "player") {
+    rows.push({
+      type: 1,
+      components: [
+        {
+          type: 2,
+          style: 3,
+          label: "Accept",
+          custom_id: CUSTOM_IDS.applyAcceptPlayer,
+        },
+        {
+          type: 2,
+          style: 4,
+          label: "Deny",
+          custom_id: CUSTOM_IDS.applyDenyPlayer,
+        },
+      ],
+    });
+  }
+
+  return rows;
+}
+
+function parseApplyTopic(topic: string | null | undefined): {
+  openerId: string;
+  role: ApplyRoleId | null;
+} {
+  const value = topic || "";
+  if (!value.startsWith(APPLY_TOPIC_PREFIX)) {
+    return { openerId: "", role: null };
+  }
+  const rest = value.slice(APPLY_TOPIC_PREFIX.length);
+  const [openerId, roleRaw] = rest.split(":");
+  const role =
+    roleRaw === "admin" || roleRaw === "player" || roleRaw === "president"
+      ? roleRaw
+      : null;
+  return { openerId: openerId || "", role };
 }
 
 function slugName(username: string) {
@@ -666,35 +736,200 @@ export async function openApplyTicket(
       "Tell us your Parlamentum username, which nation you lead / want to lead, and that you can fill a Cup desk.",
   };
 
+  const content =
+    `**${roleMeta.label}** application from <@${who.id}>\n` +
+    `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n` +
+    (role === "player"
+      ? `Presidents added to this ticket can **Accept** (grants Player role) or **Deny** (closes ticket).\n\n`
+      : `\n`) +
+    prompts[role];
+
   await createChannelMessageFull(created.data.id, {
-    content:
-      `**${roleMeta.label}** application from <@${who.id}>\n` +
-      `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n\n` +
-      prompts[role],
-    components: [
-      {
-        type: 1,
-        components: [
-          {
-            type: 2,
-            style: 1,
-            label: "Add Member",
-            custom_id: CUSTOM_IDS.applyAddMember,
-          },
-          {
-            type: 2,
-            style: 4,
-            label: "Close Ticket",
-            custom_id: CUSTOM_IDS.applyCloseTicket,
-          },
-        ],
-      },
-    ],
+    content,
+    components: applyTicketControls(role),
   });
 
   return {
     content: `${roleMeta.label} apply ticket opened: <#${created.data.id}>`,
     flags: MessageFlags.EPHEMERAL,
+  };
+}
+
+/**
+ * Patch open player-apply tickets in place with Accept/Deny controls.
+ * Does not delete channels.
+ */
+export async function refreshOpenPlayerApplyTickets() {
+  const channels = await listGuildChannels(CUP_GUILD_ID);
+  if (!channels.ok) return { ok: false as const, error: channels.error };
+
+  const playerTickets = channels.data.filter((c) => {
+    if (c.type !== 0) return false;
+    const parsed = parseApplyTopic(c.topic);
+    return parsed.role === "player" && Boolean(parsed.openerId);
+  });
+
+  const updated: string[] = [];
+  const failed: { id: string; error: string }[] = [];
+
+  for (const ticket of playerTickets) {
+    const parsed = parseApplyTopic(ticket.topic);
+    const messages = await listChannelMessages(ticket.id, 50);
+    if (!messages.ok) {
+      failed.push({ id: ticket.id, error: messages.error });
+      continue;
+    }
+
+    const botWelcome = [...messages.data]
+      .reverse()
+      .find(
+        (m) =>
+          Boolean(m.author?.bot) &&
+          (m.content || "").includes("**Player** application"),
+      );
+
+    const content =
+      `**Player** application from <@${parsed.openerId}>\n` +
+      `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n` +
+      `Presidents added to this ticket can **Accept** (grants Player role) or **Deny** (closes ticket).\n\n` +
+      `Tell us your Parlamentum username, which nation you want to play for, and your preferred position.`;
+
+    if (botWelcome) {
+      const edited = await editChannelMessage(ticket.id, botWelcome.id, {
+        content,
+        components: applyTicketControls("player"),
+      });
+      if (!edited.ok) {
+        failed.push({ id: ticket.id, error: edited.error });
+        continue;
+      }
+    } else {
+      const posted = await createChannelMessageFull(ticket.id, {
+        content,
+        components: applyTicketControls("player"),
+      });
+      if (!posted.ok) {
+        failed.push({ id: ticket.id, error: posted.error });
+        continue;
+      }
+    }
+
+    updated.push(ticket.id);
+  }
+
+  return {
+    ok: true as const,
+    updated,
+    failed,
+    count: updated.length,
+  };
+}
+
+export async function acceptPlayerApplication(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number; deleteChannelId?: string }> {
+  const roles = memberRoles(interaction);
+  if (!canDecidePlayerApply(roles)) {
+    return {
+      content: "Only a President (or Cup staff) can accept player applications.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const channelId = interaction.channel_id;
+  if (!channelId) {
+    return { content: "Missing channel.", flags: MessageFlags.EPHEMERAL };
+  }
+
+  const guildId = interaction.guild_id || CUP_GUILD_ID;
+  const channels = await listGuildChannels(guildId);
+  const channel = channels.ok
+    ? channels.data.find((c) => c.id === channelId)
+    : null;
+  const parsed = parseApplyTopic(channel?.topic);
+  if (!parsed.openerId || parsed.role !== "player") {
+    return {
+      content: "This is not an open player application ticket.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const who = actor(interaction);
+  const roleAdd = await addGuildMemberRole(
+    guildId,
+    parsed.openerId,
+    ROLE_PLAYER,
+  );
+  if (!roleAdd.ok) {
+    return {
+      content: `Could not grant Player role: ${roleAdd.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  await createChannelMessageFull(channelId, {
+    content:
+      `✅ <@${parsed.openerId}> was **accepted** by <@${who.id}>.\n` +
+      `Player role granted. Ticket will close shortly.`,
+  });
+
+  await modifyChannel(channelId, {
+    name: `accepted-${channel?.name || "player"}`.slice(0, 100),
+    topic: `closed:${parsed.openerId}`,
+  });
+
+  return {
+    content: `Accepted <@${parsed.openerId}> — Player role granted.`,
+    flags: MessageFlags.EPHEMERAL,
+    deleteChannelId: channelId,
+  };
+}
+
+export async function denyPlayerApplication(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number; deleteChannelId?: string }> {
+  const roles = memberRoles(interaction);
+  if (!canDecidePlayerApply(roles)) {
+    return {
+      content: "Only a President (or Cup staff) can deny player applications.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const channelId = interaction.channel_id;
+  if (!channelId) {
+    return { content: "Missing channel.", flags: MessageFlags.EPHEMERAL };
+  }
+
+  const guildId = interaction.guild_id || CUP_GUILD_ID;
+  const channels = await listGuildChannels(guildId);
+  const channel = channels.ok
+    ? channels.data.find((c) => c.id === channelId)
+    : null;
+  const parsed = parseApplyTopic(channel?.topic);
+  if (!parsed.openerId || parsed.role !== "player") {
+    return {
+      content: "This is not an open player application ticket.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const who = actor(interaction);
+  await createChannelMessageFull(channelId, {
+    content:
+      `❌ <@${parsed.openerId}> was **denied** by <@${who.id}>.\n` +
+      `No Player role granted. Ticket will close shortly.`,
+  });
+
+  await modifyChannel(channelId, {
+    name: `denied-${channel?.name || "player"}`.slice(0, 100),
+    topic: `closed:${parsed.openerId}`,
+  });
+
+  return {
+    content: `Denied <@${parsed.openerId}>. Closing ticket.`,
+    flags: MessageFlags.EPHEMERAL,
+    deleteChannelId: channelId,
   };
 }
 
