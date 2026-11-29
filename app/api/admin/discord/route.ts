@@ -21,6 +21,7 @@ import {
   summarizeMessage,
 } from "@/lib/discord";
 import {
+  setupApplyTicketPanel,
   setupFriendlyTicketPanel,
   setupSupportTicketPanel,
 } from "@/lib/discord-tickets";
@@ -29,7 +30,7 @@ import {
  * Admin Discord bridge — guilds, channels, history, pins, threads, members, roles.
  * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads|members|member|search-members|roles|guild
  *   &guildId=... &channelId=... &userId=... &query=... &after=... &limit=50
- * POST { action: "send-message"|"create-thread"|"proxy"|"setup-friendly-tickets"|"setup-support-tickets", ... }
+ * POST { action: "send-message"|"create-thread"|"proxy"|"setup-friendly-tickets"|"setup-support-tickets"|"setup-apply-tickets", ... }
  *
  * Intents used via REST:
  * - Message Content → message bodies
@@ -345,7 +346,20 @@ export async function POST(req: Request) {
     });
   }
 
+  if (action === "setup-apply-tickets") {
+    const setup = await setupApplyTicketPanel();
+    if (!setup.ok) return err(setup.error, 502);
+    return json({
+      ok: true,
+      categoryId: setup.categoryId,
+      panelChannelId: setup.panelChannelId,
+      messageId: setup.messageId,
+      interactionsUrl:
+        "https://parlamentum-cup.vercel.app/api/discord/interactions",
+    });
+  }
+
   return err(
-    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets)",
+    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets)",
   );
 }

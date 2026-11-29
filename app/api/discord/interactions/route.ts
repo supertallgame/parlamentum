@@ -10,8 +10,10 @@ import {
 import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
 import {
   addMemberToTicket,
+  applyRoleFromCustomId,
   beginAddMember,
   closeFriendlyTicket,
+  openApplyTicket,
   openFriendlyTicket,
   openSupportTicket,
   removeTicketChannel,
@@ -84,14 +86,26 @@ export async function POST(req: Request) {
       });
     }
 
+    const applyRole = applyRoleFromCustomId(customId);
+    if (applyRole) {
+      const result = await openApplyTicket(interaction, applyRole);
+      return jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: result,
+      });
+    }
+
     if (
       customId === CUSTOM_IDS.addMember ||
-      customId === CUSTOM_IDS.supportAddMember
+      customId === CUSTOM_IDS.supportAddMember ||
+      customId === CUSTOM_IDS.applyAddMember
     ) {
       const selectId =
         customId === CUSTOM_IDS.supportAddMember
           ? CUSTOM_IDS.supportAddMemberSelect
-          : CUSTOM_IDS.addMemberSelect;
+          : customId === CUSTOM_IDS.applyAddMember
+            ? CUSTOM_IDS.applyAddMemberSelect
+            : CUSTOM_IDS.addMemberSelect;
       const result = await beginAddMember(interaction, selectId);
       if (!result.ok) {
         return jsonResponse({
@@ -114,7 +128,8 @@ export async function POST(req: Request) {
 
     if (
       customId === CUSTOM_IDS.addMemberSelect ||
-      customId === CUSTOM_IDS.supportAddMemberSelect
+      customId === CUSTOM_IDS.supportAddMemberSelect ||
+      customId === CUSTOM_IDS.applyAddMemberSelect
     ) {
       const result = await addMemberToTicket(interaction);
       return jsonResponse({
@@ -125,7 +140,8 @@ export async function POST(req: Request) {
 
     if (
       customId === CUSTOM_IDS.closeTicket ||
-      customId === CUSTOM_IDS.supportCloseTicket
+      customId === CUSTOM_IDS.supportCloseTicket ||
+      customId === CUSTOM_IDS.applyCloseTicket
     ) {
       const result = await closeFriendlyTicket(interaction);
       const { deleteChannelId, ...reply } = result;

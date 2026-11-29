@@ -1,4 +1,10 @@
 import {
+  APPLY_CATEGORY_NAME,
+  APPLY_PANEL_CHANNEL_ID,
+  APPLY_PANEL_CHANNEL_NAME,
+  APPLY_ROLES,
+  APPLY_TICKETS_CATEGORY_ID,
+  APPLY_TOPIC_PREFIX,
   CUP_GUILD_ID,
   CUSTOM_IDS,
   FRIENDLY_PANEL_CHANNEL_ID,
@@ -16,6 +22,7 @@ import {
   TEXT_CHANNELS_CATEGORY_ID,
   TICKET_CATEGORY_NAME,
   TICKET_TOPIC_PREFIX,
+  type ApplyRoleId,
 } from "@/lib/discord-ticket-config";
 import {
   createChannelMessageFull,
@@ -110,6 +117,10 @@ function supportChannelName(username: string) {
   return `support-${slugName(username) || "ticket"}`.slice(0, 100);
 }
 
+function applyChannelName(username: string, role: ApplyRoleId) {
+  return `apply-${role}-${slugName(username) || "ticket"}`.slice(0, 100);
+}
+
 function openerIdFromTopic(topic: string | null | undefined): string {
   const value = topic || "";
   if (value.startsWith(TICKET_TOPIC_PREFIX)) {
@@ -117,6 +128,11 @@ function openerIdFromTopic(topic: string | null | undefined): string {
   }
   if (value.startsWith(SUPPORT_TOPIC_PREFIX)) {
     return value.slice(SUPPORT_TOPIC_PREFIX.length);
+  }
+  if (value.startsWith(APPLY_TOPIC_PREFIX)) {
+    // apply-opener:<userId>:<role>
+    const rest = value.slice(APPLY_TOPIC_PREFIX.length);
+    return rest.split(":")[0] || "";
   }
   if (value.startsWith("closed:")) {
     return value.slice("closed:".length);
@@ -154,12 +170,16 @@ async function resolveSupportCategoryId() {
   return resolveCategoryId(SUPPORT_TICKETS_CATEGORY_ID, SUPPORT_CATEGORY_NAME);
 }
 
-async function resolveSupportPanelChannelId(): Promise<
-  { ok: true; id: string } | { ok: false; error: string }
-> {
-  if (SUPPORT_PANEL_CHANNEL_ID) {
-    return { ok: true, id: SUPPORT_PANEL_CHANNEL_ID };
-  }
+async function resolveApplyCategoryId() {
+  return resolveCategoryId(APPLY_TICKETS_CATEGORY_ID, APPLY_CATEGORY_NAME);
+}
+
+async function resolveNamedPanelChannelId(
+  preferredId: string,
+  channelName: string,
+  topic: string,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (preferredId) return { ok: true, id: preferredId };
 
   const channels = await listGuildChannels(CUP_GUILD_ID);
   if (!channels.ok) return { ok: false, error: channels.error };
@@ -167,20 +187,35 @@ async function resolveSupportPanelChannelId(): Promise<
   const existing = channels.data.find(
     (c) =>
       c.type === 0 &&
-      c.name?.toLowerCase() === SUPPORT_PANEL_CHANNEL_NAME &&
+      c.name?.toLowerCase() === channelName &&
       (c.parent_id === TEXT_CHANNELS_CATEGORY_ID || !c.parent_id),
   );
   if (existing) return { ok: true, id: existing.id };
 
   const created = await createGuildChannel(CUP_GUILD_ID, {
-    name: SUPPORT_PANEL_CHANNEL_NAME,
+    name: channelName,
     type: 0,
     parent_id: TEXT_CHANNELS_CATEGORY_ID,
-    topic:
-      "Open a private support ticket for Cup staff (Owner / Founder / Admin).",
+    topic,
   });
   if (!created.ok) return { ok: false, error: created.error };
   return { ok: true, id: created.data.id };
+}
+
+async function resolveSupportPanelChannelId() {
+  return resolveNamedPanelChannelId(
+    SUPPORT_PANEL_CHANNEL_ID,
+    SUPPORT_PANEL_CHANNEL_NAME,
+    "Open a private support ticket for Cup staff (Owner / Founder / Admin).",
+  );
+}
+
+async function resolveApplyPanelChannelId() {
+  return resolveNamedPanelChannelId(
+    APPLY_PANEL_CHANNEL_ID,
+    APPLY_PANEL_CHANNEL_NAME,
+    "Apply for Admin, Player, or President. Click a role button to open a private ticket.",
+  );
 }
 
 function ticketOverwrites(params: {
@@ -271,6 +306,66 @@ export async function setupSupportTicketPanel() {
             label: "Open Support Ticket",
             custom_id: CUSTOM_IDS.supportOpenTicket,
             emoji: { name: "🛟" },
+          },
+        ],
+      },
+    ],
+  });
+
+  if (!panel.ok) return { ok: false as const, error: panel.error };
+
+  return {
+    ok: true as const,
+    categoryId: category.id,
+    panelChannelId: panelChannel.id,
+    messageId: panel.data.id,
+  };
+}
+
+export async function setupApplyTicketPanel() {
+  const category = await resolveApplyCategoryId();
+  if (!category.ok) return { ok: false as const, error: category.error };
+
+  const panelChannel = await resolveApplyPanelChannelId();
+  if (!panelChannel.ok) {
+    return { ok: false as const, error: panelChannel.error };
+  }
+
+  const panel = await createChannelMessageFull(panelChannel.id, {
+    embeds: [
+      {
+        title: "Apply Desk",
+        description:
+          "Want to join Cup staff or a national team?\n\n" +
+          "Click the role you want to apply for:\n" +
+          "• **Admin** — help run the Cup Discord / site\n" +
+          "• **Player** — play for a national team\n" +
+          "• **President** — lead a nation’s Cup desk\n\n" +
+          "A private ticket opens for **Owner**, **Founder**, **Admin**, and you.",
+        color: 0xf59e0b,
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 4,
+            label: "Apply Admin",
+            custom_id: CUSTOM_IDS.applyAdmin,
+          },
+          {
+            type: 2,
+            style: 3,
+            label: "Apply Player",
+            custom_id: CUSTOM_IDS.applyPlayer,
+          },
+          {
+            type: 2,
+            style: 1,
+            label: "Apply President",
+            custom_id: CUSTOM_IDS.applyPresident,
           },
         ],
       },
@@ -491,6 +586,123 @@ export async function openSupportTicket(
     content: `Support ticket opened: <#${created.data.id}>`,
     flags: MessageFlags.EPHEMERAL,
   };
+}
+
+export async function openApplyTicket(
+  interaction: DiscordInteraction,
+  role: ApplyRoleId,
+): Promise<{ content: string; flags?: number }> {
+  const who = actor(interaction);
+  if (!who.id) {
+    return {
+      content: "Could not identify your Discord account.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const roleMeta = APPLY_ROLES[role];
+  const guildId = interaction.guild_id || CUP_GUILD_ID;
+  const channels = await listGuildChannels(guildId);
+  if (!channels.ok) {
+    return {
+      content: `Could not list channels: ${channels.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const topicPrefix = `${APPLY_TOPIC_PREFIX}${who.id}:${role}`;
+  const existing = channels.data.find((c) => {
+    if (c.type !== 0) return false;
+    return (c.topic || "").startsWith(topicPrefix);
+  });
+  if (existing) {
+    return {
+      content: `You already have an open **${roleMeta.label}** apply ticket: <#${existing.id}>`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const category = await resolveApplyCategoryId();
+  if (!category.ok) {
+    return {
+      content: `Could not prepare apply category: ${category.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const bot = await getBotUser();
+  if (!bot.ok) {
+    return {
+      content: `Bot identity failed: ${bot.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const created = await createGuildChannel(guildId, {
+    name: applyChannelName(who.username, role),
+    type: 0,
+    parent_id: category.id,
+    topic: topicPrefix,
+    permission_overwrites: ticketOverwrites({
+      guildId,
+      openerId: who.id,
+      botId: bot.data.id,
+    }),
+  });
+
+  if (!created.ok) {
+    return {
+      content: `Could not create apply ticket: ${created.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const prompts: Record<ApplyRoleId, string> = {
+    admin:
+      "Tell us why you want Admin, what you can help with, and your Parlamentum username.",
+    player:
+      "Tell us your Parlamentum username, which nation you want to play for, and your preferred position.",
+    president:
+      "Tell us your Parlamentum username, which nation you lead / want to lead, and that you can fill a Cup desk.",
+  };
+
+  await createChannelMessageFull(created.data.id, {
+    content:
+      `**${roleMeta.label}** application from <@${who.id}>\n` +
+      `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n\n` +
+      prompts[role],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: "Add Member",
+            custom_id: CUSTOM_IDS.applyAddMember,
+          },
+          {
+            type: 2,
+            style: 4,
+            label: "Close Ticket",
+            custom_id: CUSTOM_IDS.applyCloseTicket,
+          },
+        ],
+      },
+    ],
+  });
+
+  return {
+    content: `${roleMeta.label} apply ticket opened: <#${created.data.id}>`,
+    flags: MessageFlags.EPHEMERAL,
+  };
+}
+
+export function applyRoleFromCustomId(customId: string): ApplyRoleId | null {
+  if (customId === CUSTOM_IDS.applyAdmin) return "admin";
+  if (customId === CUSTOM_IDS.applyPlayer) return "player";
+  if (customId === CUSTOM_IDS.applyPresident) return "president";
+  return null;
 }
 
 export async function beginAddMember(
