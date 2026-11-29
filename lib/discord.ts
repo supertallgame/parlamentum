@@ -66,10 +66,22 @@ export type DiscordChannel = {
 export type DiscordMessage = {
   id: string;
   content: string;
-  author?: { id: string; username: string; bot?: boolean };
+  author?: { id: string; username: string; global_name?: string | null; bot?: boolean };
   timestamp: string;
   pinned?: boolean;
-  embeds?: unknown[];
+  embeds?: { title?: string; description?: string; url?: string }[];
+  attachments?: { id: string; filename: string; url: string; content_type?: string }[];
+  sticker_items?: { id: string; name: string }[];
+  type?: number;
+};
+
+export type DiscordThread = {
+  id: string;
+  name: string;
+  parent_id?: string | null;
+  message_count?: number;
+  member_count?: number;
+  last_message_id?: string | null;
 };
 
 /** Guilds this bot is in. */
@@ -99,8 +111,43 @@ export async function listPinnedMessages(channelId: string) {
   );
 }
 
+/** Active threads in a guild (includes forum posts). */
+export async function listActiveThreads(guildId: string) {
+  return discordFetch<{ threads: DiscordThread[] }>(
+    `/guilds/${encodeURIComponent(guildId)}/threads/active`,
+  );
+}
+
+export async function listPublicArchivedThreads(channelId: string) {
+  return discordFetch<{ threads: DiscordThread[]; has_more: boolean }>(
+    `/channels/${encodeURIComponent(channelId)}/threads/archived/public?limit=50`,
+  );
+}
+
 export async function getBotUser() {
   return discordFetch<{ id: string; username: string; discriminator: string }>(
     "/users/@me",
   );
+}
+
+/** Normalize a Discord message for Cup admin responses. */
+export function summarizeMessage(m: DiscordMessage) {
+  const embedText = (m.embeds || [])
+    .map((e) => [e.title, e.description].filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n---\n");
+  const stickers = (m.sticker_items || []).map((s) => s.name).join(", ");
+  const attachments = (m.attachments || []).map((a) => a.filename).join(", ");
+  return {
+    id: m.id,
+    content: m.content || "",
+    embedText: embedText || null,
+    attachments: attachments || null,
+    stickers: stickers || null,
+    author: m.author?.global_name || m.author?.username || null,
+    username: m.author?.username || null,
+    bot: Boolean(m.author?.bot),
+    timestamp: m.timestamp,
+    pinned: Boolean(m.pinned),
+  };
 }

@@ -3,15 +3,18 @@ import { requireAdmin } from "@/lib/auth";
 import {
   discordTokenConfigured,
   getBotUser,
+  listActiveThreads,
   listBotGuilds,
   listChannelMessages,
   listGuildChannels,
   listPinnedMessages,
+  listPublicArchivedThreads,
+  summarizeMessage,
 } from "@/lib/discord";
 
 /**
- * Admin Discord bridge — read guilds, channels, history, pins.
- * GET ?action=status|guilds|channels|messages|pins
+ * Admin Discord bridge — read guilds, channels, history, pins, threads.
+ * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads
  *   &guildId=... &channelId=... &limit=50
  */
 export async function GET(req: Request) {
@@ -78,14 +81,7 @@ export async function GET(req: Request) {
     if (!messages.ok) return err(messages.error, messages.status);
     return json({
       ok: true,
-      messages: messages.data.map((m) => ({
-        id: m.id,
-        content: m.content,
-        author: m.author?.username ?? null,
-        bot: Boolean(m.author?.bot),
-        timestamp: m.timestamp,
-        pinned: Boolean(m.pinned),
-      })),
+      messages: messages.data.map(summarizeMessage),
     });
   }
 
@@ -95,14 +91,49 @@ export async function GET(req: Request) {
     if (!pins.ok) return err(pins.error, pins.status);
     return json({
       ok: true,
-      pins: pins.data.map((m) => ({
-        id: m.id,
-        content: m.content,
-        author: m.author?.username ?? null,
-        timestamp: m.timestamp,
+      pins: pins.data.map(summarizeMessage),
+    });
+  }
+
+  if (action === "threads") {
+    if (!guildId) return err("guildId required");
+    const threads = await listActiveThreads(guildId);
+    if (!threads.ok) return err(threads.error, threads.status);
+    const list = threads.data.threads || [];
+    const filtered = channelId
+      ? list.filter((t) => t.parent_id === channelId)
+      : list;
+    return json({
+      ok: true,
+      threads: filtered.map((t) => ({
+        id: t.id,
+        name: t.name,
+        parentId: t.parent_id ?? null,
+        messageCount: t.message_count ?? null,
+        memberCount: t.member_count ?? null,
+        lastMessageId: t.last_message_id ?? null,
       })),
     });
   }
 
-  return err("Unknown action (status|guilds|channels|messages|pins)");
+  if (action === "archived-threads") {
+    if (!channelId) return err("channelId required");
+    const archived = await listPublicArchivedThreads(channelId);
+    if (!archived.ok) return err(archived.error, archived.status);
+    return json({
+      ok: true,
+      hasMore: archived.data.has_more,
+      threads: (archived.data.threads || []).map((t) => ({
+        id: t.id,
+        name: t.name,
+        parentId: t.parent_id ?? null,
+        messageCount: t.message_count ?? null,
+        lastMessageId: t.last_message_id ?? null,
+      })),
+    });
+  }
+
+  return err(
+    "Unknown action (status|guilds|channels|messages|pins|threads|archived-threads)",
+  );
 }
