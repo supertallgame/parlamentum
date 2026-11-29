@@ -21,6 +21,7 @@ import {
   summarizeMessage,
 } from "@/lib/discord";
 import {
+  backfillHistoricalReferrals,
   setupReferralSystem,
   syncDiscordReferrals,
 } from "@/lib/discord-referrals";
@@ -400,7 +401,13 @@ export async function POST(req: Request) {
     });
   }
 
+  if (action === "backfill-referrals") {
+    const filled = await backfillHistoricalReferrals();
+    if (!filled.ok) return err(filled.error, 502);
+    return json({ ok: true, created: filled.created });
+  }
+
   return err(
-    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets|setup-referrals|sync-referrals)",
+    "Unknown action (send-message|create-thread|proxy|setup-friendly-tickets|setup-support-tickets|setup-apply-tickets|refresh-player-apply-tickets|setup-referrals|sync-referrals|backfill-referrals)",
   );
 }

@@ -264,7 +264,11 @@ export async function refreshReferralBoard() {
   if (!panel.ok) return { ok: false as const, error: panel.error };
   await setMeta("board_channel_id", panel.id);
 
-  const body = await buildBoardContent();
+  const body = {
+    ...(await buildBoardContent()),
+    // Discord keeps old buttons unless we explicitly clear them.
+    components: [],
+  };
   const messageId = await getMeta("board_message_id");
   if (messageId) {
     const edited = await editChannelMessage(panel.id, messageId, body);
@@ -279,6 +283,83 @@ export async function refreshReferralBoard() {
     channelId: panel.id,
     messageId: posted.data.id,
   };
+}
+
+/**
+ * Credit invite uses that happened before referral tracking existed.
+ * Marks them claimed (no gold tickets) so leaderboard totals are correct.
+ */
+export async function backfillHistoricalReferrals() {
+  const invitesRes = await listGuildInvites(CUP_GUILD_ID);
+  if (!invitesRes.ok) return { ok: false as const, error: invitesRes.error };
+  const membersRes = await listAllMembers(CUP_GUILD_ID);
+  if (!membersRes.ok) return { ok: false as const, error: membersRes.error };
+
+  const existing = await sql<{ invitee_id: string; invite_code: string | null }>(
+    `select invitee_id, invite_code from discord_referrals`,
+  );
+  const usedInvitees = new Set(existing.map((r) => r.invitee_id));
+  const usedByCode = new Map<string, number>();
+  for (const row of existing) {
+    if (!row.invite_code) continue;
+    usedByCode.set(row.invite_code, (usedByCode.get(row.invite_code) || 0) + 1);
+  }
+
+  const pool = membersRes.data
+    .filter((m) => m.user && !m.user.bot)
+    .sort((a, b) => String(a.joined_at).localeCompare(String(b.joined_at)));
+
+  let created = 0;
+  const invites = [...invitesRes.data].sort(
+    (a, b) => Number(b.uses || 0) - Number(a.uses || 0),
+  );
+
+  for (const inv of invites) {
+    const uses = Number(inv.uses || 0);
+    const inviterId = inv.inviter?.id;
+    if (!inviterId || uses <= 0) continue;
+    const already = usedByCode.get(inv.code) || 0;
+    let need = Math.max(0, uses - already);
+    if (need <= 0) continue;
+
+    const inviterTag =
+      inv.inviter?.global_name || inv.inviter?.username || inviterId;
+
+    for (const member of pool) {
+      if (need <= 0) break;
+      const inviteeId = member.user!.id;
+      if (inviteeId === inviterId) continue;
+      if (usedInvitees.has(inviteeId)) continue;
+
+      const referralId = id("dref");
+      const inviteeTag = displayMember(member);
+      await sql(
+        `insert into discord_referrals
+          (id, inviter_id, inviter_tag, invitee_id, invitee_tag, invite_code, status, reward_gold, claimed_at, claimed_by_id)
+         values ($1,$2,$3,$4,$5,$6,'claimed',$7, now(), 'historical-backfill')
+         on conflict (invitee_id) do nothing`,
+        [
+          referralId,
+          inviterId,
+          inviterTag,
+          inviteeId,
+          inviteeTag,
+          inv.code,
+          REFERRAL_REWARD_GOLD,
+        ],
+      );
+      usedInvitees.add(inviteeId);
+      usedByCode.set(inv.code, (usedByCode.get(inv.code) || 0) + 1);
+      need -= 1;
+      created += 1;
+    }
+  }
+
+  // Keep invite snapshots / seen members aligned.
+  await syncDiscordReferrals({ primeOnly: true });
+  await refreshReferralBoard();
+
+  return { ok: true as const, created };
 }
 
 async function createReferralTicket(row: {
