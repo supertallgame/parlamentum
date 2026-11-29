@@ -1,6 +1,8 @@
 import { err, json } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
 import {
+  createChannelMessage,
+  createForumThread,
   discordTokenConfigured,
   getBotUser,
   getGuild,
@@ -22,6 +24,7 @@ import {
  * Admin Discord bridge — guilds, channels, history, pins, threads, members, roles.
  * GET ?action=status|guilds|channels|messages|pins|threads|archived-threads|members|member|search-members|roles|guild
  *   &guildId=... &channelId=... &userId=... &query=... &after=... &limit=50
+ * POST { action: "send-message"|"create-thread", ... }
  *
  * Intents used via REST:
  * - Message Content → message bodies
@@ -221,4 +224,69 @@ export async function GET(req: Request) {
   return err(
     "Unknown action (status|guilds|guild|channels|messages|pins|threads|archived-threads|members|member|search-members|roles)",
   );
+}
+
+export async function POST(req: Request) {
+  try {
+    await requireAdmin();
+  } catch {
+    return err("Not signed in", 401);
+  }
+
+  if (!discordTokenConfigured()) {
+    return err("DISCORD_BOT_TOKEN is not configured on this host", 503);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return err("Invalid JSON body");
+  }
+
+  const action = String(body.action || "").toLowerCase();
+
+  if (action === "send-message") {
+    const channelId = String(body.channelId || "").trim();
+    const content = String(body.content || "").trim();
+    if (!channelId) return err("channelId required");
+    if (!content) return err("content required");
+    if (content.length > 2000) return err("content exceeds Discord's 2000 character limit");
+
+    const sent = await createChannelMessage(channelId, content);
+    if (!sent.ok) return err(sent.error, sent.status);
+    return json({
+      ok: true,
+      message: {
+        id: sent.data.id,
+        channelId: sent.data.channel_id,
+        content: sent.data.content,
+        timestamp: sent.data.timestamp,
+      },
+    });
+  }
+
+  if (action === "create-thread") {
+    const channelId = String(body.channelId || "").trim();
+    const name = String(body.name || "").trim();
+    const content = String(body.content || "").trim();
+    if (!channelId) return err("channelId required");
+    if (!name) return err("name required");
+    if (!content) return err("content required");
+    if (name.length > 100) return err("name exceeds Discord's 100 character limit");
+    if (content.length > 2000) return err("content exceeds Discord's 2000 character limit");
+
+    const created = await createForumThread(channelId, name, content);
+    if (!created.ok) return err(created.error, created.status);
+    return json({
+      ok: true,
+      thread: {
+        id: created.data.id,
+        name: created.data.name,
+        parentId: created.data.parent_id ?? null,
+      },
+    });
+  }
+
+  return err("Unknown action (send-message|create-thread)");
 }

@@ -75,6 +75,14 @@ export type DiscordMessage = {
   type?: number;
 };
 
+export type DiscordCreatedMessage = {
+  id: string;
+  channel_id: string;
+  content: string;
+  pinned?: boolean;
+  timestamp: string;
+};
+
 export type DiscordThread = {
   id: string;
   name: string;
@@ -133,6 +141,16 @@ export async function listChannelMessages(
   );
 }
 
+export async function createChannelMessage(channelId: string, content: string) {
+  return discordFetch<DiscordCreatedMessage>(
+    `/channels/${encodeURIComponent(channelId)}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    },
+  );
+}
+
 export async function listPinnedMessages(channelId: string) {
   return discordFetch<DiscordMessage[]>(
     `/channels/${encodeURIComponent(channelId)}/pins`,
@@ -150,6 +168,24 @@ export async function listPublicArchivedThreads(channelId: string) {
   return discordFetch<{ threads: DiscordThread[]; has_more: boolean }>(
     `/channels/${encodeURIComponent(channelId)}/threads/archived/public?limit=50`,
   );
+}
+
+export async function createForumThread(
+  channelId: string,
+  name: string,
+  message: string,
+) {
+  return discordFetch<{
+    id: string;
+    name: string;
+    parent_id?: string | null;
+  }>(`/channels/${encodeURIComponent(channelId)}/threads`, {
+    method: "POST",
+    body: JSON.stringify({
+      name,
+      message: { content: message },
+    }),
+  });
 }
 
 export async function getBotUser() {
