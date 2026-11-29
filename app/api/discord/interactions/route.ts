@@ -11,6 +11,7 @@ import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
 import {
   markReferralDone,
   removeReferralTicketChannel,
+  runReferralSyncFromInteraction,
 } from "@/lib/discord-referrals";
 import {
   acceptPlayerApplication,
@@ -210,6 +211,14 @@ export async function POST(req: Request) {
         })();
       }
       return response;
+    }
+
+    if (customId === CUSTOM_IDS.referralSyncNow) {
+      const result = await runReferralSyncFromInteraction(interaction);
+      return jsonResponse({
+        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
+        data: result,
+      });
     }
   } catch (e) {
     return jsonResponse({

@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/discord-referrals",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 17 * * *"
     }
   ]
 }

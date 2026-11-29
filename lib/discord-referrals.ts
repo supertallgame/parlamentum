@@ -252,10 +252,48 @@ async function buildBoardContent() {
           },
         ],
         footer: {
-          text: `Reward: ${REFERRAL_REWARD_GOLD}g each · Auto-checked every few minutes`,
+          text: `Reward: ${REFERRAL_REWARD_GOLD}g each · Daily auto-scan + Owner/Founder can Scan now`,
         },
       },
     ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: "Scan invites now",
+            custom_id: CUSTOM_IDS.referralSyncNow,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export async function runReferralSyncFromInteraction(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number }> {
+  const who = actor(interaction);
+  if (!isOwnerOrFounder(who.roles)) {
+    return {
+      content: "Only Owner / Founder can run a referral scan.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+  const synced = await syncDiscordReferrals();
+  if (!synced.ok) {
+    return {
+      content: `Scan failed: ${synced.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+  return {
+    content: synced.primed
+      ? `Baseline saved (${synced.inviteCount} invites, ${synced.seenMembers} members). New joins will create referral tickets.`
+      : `Scan complete. New referrals created: **${synced.created.length}**. Board updated.`,
+    flags: MessageFlags.EPHEMERAL,
   };
 }
 
