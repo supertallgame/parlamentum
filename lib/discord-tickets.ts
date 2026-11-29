@@ -1,0 +1,414 @@
+import {
+  CUP_GUILD_ID,
+  CUSTOM_IDS,
+  FRIENDLY_PANEL_CHANNEL_ID,
+  FRIENDLY_TICKETS_CATEGORY_ID,
+  ROLE_ADMIN,
+  ROLE_FOUNDER,
+  ROLE_OWNER,
+  ROLE_PRESIDENT,
+  STAFF_ROLE_IDS,
+  TICKET_CATEGORY_NAME,
+  TICKET_TOPIC_PREFIX,
+} from "@/lib/discord-ticket-config";
+import {
+  createChannelMessageFull,
+  createGuildChannel,
+  deleteChannel,
+  editChannelPermissions,
+  getBotUser,
+  interactionEditOriginal,
+  listGuildChannels,
+  modifyChannel,
+  type DiscordPermissionOverwrite,
+} from "@/lib/discord";
+import type { DiscordInteraction } from "@/lib/discord-interactions";
+import { MessageFlags } from "@/lib/discord-interactions";
+
+const VIEW_CHANNEL = 1 << 10;
+const SEND_MESSAGES = 1 << 11;
+const EMBED_LINKS = 1 << 14;
+const ATTACH_FILES = 1 << 15;
+const READ_MESSAGE_HISTORY = 1 << 16;
+const MANAGE_CHANNELS = 1 << 4;
+
+const MEMBER_ALLOW = String(
+  VIEW_CHANNEL |
+    SEND_MESSAGES |
+    EMBED_LINKS |
+    ATTACH_FILES |
+    READ_MESSAGE_HISTORY,
+);
+
+const BOT_ALLOW = String(
+  VIEW_CHANNEL |
+    SEND_MESSAGES |
+    EMBED_LINKS |
+    ATTACH_FILES |
+    READ_MESSAGE_HISTORY |
+    MANAGE_CHANNELS,
+);
+
+function overwrite(
+  id: string,
+  type: 0 | 1,
+  allow: string,
+  deny: string,
+): DiscordPermissionOverwrite {
+  return { id, type, allow, deny };
+}
+
+function memberRoles(interaction: DiscordInteraction): string[] {
+  return interaction.member?.roles || [];
+}
+
+function actor(interaction: DiscordInteraction) {
+  const user = interaction.member?.user || interaction.user;
+  return {
+    id: user?.id || "",
+    username: user?.username || "unknown",
+    display:
+      interaction.member?.nick ||
+      user?.global_name ||
+      user?.username ||
+      "unknown",
+  };
+}
+
+export function hasAnyRole(roles: string[], needed: readonly string[]) {
+  return needed.some((id) => roles.includes(id));
+}
+
+export function isPresident(roles: string[]) {
+  return roles.includes(ROLE_PRESIDENT) || isStaff(roles);
+}
+
+export function isStaff(roles: string[]) {
+  return hasAnyRole(roles, STAFF_ROLE_IDS);
+}
+
+function ticketChannelName(username: string) {
+  const clean = username
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 80);
+  return `friendly-${clean || "ticket"}`.slice(0, 100);
+}
+
+async function resolveTicketsCategoryId(): Promise<
+  { ok: true; id: string } | { ok: false; error: string }
+> {
+  if (FRIENDLY_TICKETS_CATEGORY_ID) {
+    return { ok: true, id: FRIENDLY_TICKETS_CATEGORY_ID };
+  }
+
+  const channels = await listGuildChannels(CUP_GUILD_ID);
+  if (!channels.ok) return { ok: false, error: channels.error };
+
+  const existing = channels.data.find(
+    (c) => c.type === 4 && c.name?.toLowerCase() === TICKET_CATEGORY_NAME.toLowerCase(),
+  );
+  if (existing) return { ok: true, id: existing.id };
+
+  const created = await createGuildChannel(CUP_GUILD_ID, {
+    name: TICKET_CATEGORY_NAME,
+    type: 4,
+  });
+  if (!created.ok) return { ok: false, error: created.error };
+  return { ok: true, id: created.data.id };
+}
+
+function ticketOverwrites(params: {
+  guildId: string;
+  openerId: string;
+  botId: string;
+}): DiscordPermissionOverwrite[] {
+  return [
+    overwrite(params.guildId, 0, "0", VIEW_CHANNEL.toString()),
+    overwrite(ROLE_OWNER, 0, MEMBER_ALLOW, "0"),
+    overwrite(ROLE_FOUNDER, 0, MEMBER_ALLOW, "0"),
+    overwrite(ROLE_ADMIN, 0, MEMBER_ALLOW, "0"),
+    overwrite(params.botId, 1, BOT_ALLOW, "0"),
+    overwrite(params.openerId, 1, MEMBER_ALLOW, "0"),
+  ];
+}
+
+export async function setupFriendlyTicketPanel() {
+  const category = await resolveTicketsCategoryId();
+  if (!category.ok) return { ok: false as const, error: category.error };
+
+  const panel = await createChannelMessageFull(FRIENDLY_PANEL_CHANNEL_ID, {
+    embeds: [
+      {
+        title: "Friendly Match Desk",
+        description:
+          "Presidents can open a **private ticket** to arrange a friendly match.\n\n" +
+          "• Only **President** role can open a ticket\n" +
+          "• Ticket chat is private to **Owner**, **Founder**, **Admin**, and you\n" +
+          "• Staff can add extra people into the ticket",
+        color: 0x10b981,
+      },
+    ],
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 3,
+            label: "Open Ticket",
+            custom_id: CUSTOM_IDS.openTicket,
+            emoji: { name: "🎟️" },
+          },
+        ],
+      },
+    ],
+  });
+
+  if (!panel.ok) return { ok: false as const, error: panel.error };
+
+  return {
+    ok: true as const,
+    categoryId: category.id,
+    panelChannelId: FRIENDLY_PANEL_CHANNEL_ID,
+    messageId: panel.data.id,
+  };
+}
+
+export async function openFriendlyTicket(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number }> {
+  const roles = memberRoles(interaction);
+  const who = actor(interaction);
+  if (!who.id) {
+    return {
+      content: "Could not identify your Discord account.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  if (!isPresident(roles)) {
+    return {
+      content: "Only members with the **President** role can open a friendly-match ticket.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const guildId = interaction.guild_id || CUP_GUILD_ID;
+  const channels = await listGuildChannels(guildId);
+  if (!channels.ok) {
+    return {
+      content: `Could not list channels: ${channels.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const existing = channels.data.find((c) => {
+    if (c.type !== 0) return false;
+    const topic = c.topic || "";
+    return topic.startsWith(`${TICKET_TOPIC_PREFIX}${who.id}`);
+  });
+  if (existing) {
+    return {
+      content: `You already have an open ticket: <#${existing.id}>`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const category = await resolveTicketsCategoryId();
+  if (!category.ok) {
+    return {
+      content: `Could not prepare ticket category: ${category.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const bot = await getBotUser();
+  if (!bot.ok) {
+    return {
+      content: `Bot identity failed: ${bot.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const created = await createGuildChannel(guildId, {
+    name: ticketChannelName(who.username),
+    type: 0,
+    parent_id: category.id,
+    topic: `${TICKET_TOPIC_PREFIX}${who.id}`,
+    permission_overwrites: ticketOverwrites({
+      guildId,
+      openerId: who.id,
+      botId: bot.data.id,
+    }),
+  });
+
+  if (!created.ok) {
+    return {
+      content: `Could not create ticket: ${created.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  await createChannelMessageFull(created.data.id, {
+    content:
+      `Friendly match ticket for <@${who.id}>\n` +
+      `Staff here: <@&${ROLE_OWNER}> · <@&${ROLE_FOUNDER}> · <@&${ROLE_ADMIN}>\n\n` +
+      `Tell us which nations should play, preferred time, and anything else.`,
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 1,
+            label: "Add Member",
+            custom_id: CUSTOM_IDS.addMember,
+          },
+          {
+            type: 2,
+            style: 4,
+            label: "Close Ticket",
+            custom_id: CUSTOM_IDS.closeTicket,
+          },
+        ],
+      },
+    ],
+  });
+
+  return {
+    content: `Ticket opened: <#${created.data.id}>`,
+    flags: MessageFlags.EPHEMERAL,
+  };
+}
+
+export async function beginAddMember(
+  interaction: DiscordInteraction,
+): Promise<{ content?: string; flags?: number; components?: unknown[]; ok: boolean }> {
+  if (!isStaff(memberRoles(interaction))) {
+    return {
+      ok: false,
+      content: "Only Owner / Founder / Admin can add people to tickets.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  return {
+    ok: true,
+    content: "Pick who to add to this ticket:",
+    flags: MessageFlags.EPHEMERAL,
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 5,
+            custom_id: CUSTOM_IDS.addMemberSelect,
+            placeholder: "Select a member",
+            min_values: 1,
+            max_values: 1,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export async function addMemberToTicket(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number }> {
+  if (!isStaff(memberRoles(interaction))) {
+    return {
+      content: "Only Owner / Founder / Admin can add people to tickets.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const userId = interaction.data?.values?.[0];
+  const channelId = interaction.channel_id;
+  if (!userId || !channelId) {
+    return {
+      content: "Missing member or channel.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  const edited = await editChannelPermissions(channelId, userId, {
+    type: 1,
+    allow: MEMBER_ALLOW,
+    deny: "0",
+  });
+  if (!edited.ok) {
+    return {
+      content: `Could not add member: ${edited.error}`,
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  await createChannelMessageFull(channelId, {
+    content: `<@${userId}> was added to this ticket by <@${actor(interaction).id}>.`,
+  });
+
+  return {
+    content: `Added <@${userId}> to the ticket.`,
+    flags: MessageFlags.EPHEMERAL,
+  };
+}
+
+export async function closeFriendlyTicket(
+  interaction: DiscordInteraction,
+): Promise<{ content: string; flags?: number; deleteChannelId?: string }> {
+  const roles = memberRoles(interaction);
+  const who = actor(interaction);
+  const channelId = interaction.channel_id;
+  if (!channelId) {
+    return { content: "Missing channel.", flags: MessageFlags.EPHEMERAL };
+  }
+
+  const channels = await listGuildChannels(interaction.guild_id || CUP_GUILD_ID);
+  const channel = channels.ok
+    ? channels.data.find((c) => c.id === channelId)
+    : null;
+  const openerId = (channel?.topic || "").startsWith(TICKET_TOPIC_PREFIX)
+    ? (channel?.topic || "").slice(TICKET_TOPIC_PREFIX.length)
+    : "";
+
+  if (!isStaff(roles) && who.id !== openerId) {
+    return {
+      content: "Only staff or the ticket opener can close this ticket.",
+      flags: MessageFlags.EPHEMERAL,
+    };
+  }
+
+  await createChannelMessageFull(channelId, {
+    content: `Ticket closed by <@${who.id}>. Channel will be removed shortly.`,
+  });
+
+  await modifyChannel(channelId, {
+    name: `closed-${channel?.name || "ticket"}`.slice(0, 100),
+    topic: `closed:${openerId || who.id}`,
+  });
+
+  return {
+    content: "Ticket closed.",
+    flags: MessageFlags.EPHEMERAL,
+    deleteChannelId: channelId,
+  };
+}
+
+export async function removeTicketChannel(channelId: string) {
+  return deleteChannel(channelId);
+}
+
+export async function finishDeferred(
+  interaction: DiscordInteraction,
+  body: Record<string, unknown>,
+) {
+  return interactionEditOriginal(
+    interaction.application_id,
+    interaction.token,
+    body,
+  );
+}

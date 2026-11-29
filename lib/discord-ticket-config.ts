@@ -1,0 +1,37 @@
+/**
+ * Friendly-match ticket config for Official Parlamentum Worldcup.
+ * Override with env when needed; defaults match the live server.
+ */
+
+export const CUP_GUILD_ID =
+  process.env.DISCORD_GUILD_ID?.trim() || "1576329356001939567";
+
+/** Public panel channel where presidents click Open Ticket. */
+export const FRIENDLY_PANEL_CHANNEL_ID =
+  process.env.DISCORD_FRIENDLY_PANEL_CHANNEL_ID?.trim() ||
+  "1576590017533579396";
+
+/** Optional: set after first setup; otherwise created as "Friendly Tickets". */
+export const FRIENDLY_TICKETS_CATEGORY_ID =
+  process.env.DISCORD_FRIENDLY_TICKETS_CATEGORY_ID?.trim() || "";
+
+export const ROLE_OWNER =
+  process.env.DISCORD_ROLE_OWNER?.trim() || "1576331426088091730";
+export const ROLE_FOUNDER =
+  process.env.DISCORD_ROLE_FOUNDER?.trim() || "1576331497810563303";
+export const ROLE_ADMIN =
+  process.env.DISCORD_ROLE_ADMIN?.trim() || "1576331562327482548";
+export const ROLE_PRESIDENT =
+  process.env.DISCORD_ROLE_PRESIDENT?.trim() || "1576331536284913814";
+
+export const STAFF_ROLE_IDS = [ROLE_OWNER, ROLE_FOUNDER, ROLE_ADMIN] as const;
+
+export const CUSTOM_IDS = {
+  openTicket: "friendly_open_ticket",
+  addMember: "friendly_add_member",
+  addMemberSelect: "friendly_add_member_select",
+  closeTicket: "friendly_close_ticket",
+} as const;
+
+export const TICKET_CATEGORY_NAME = "Friendly Tickets";
+export const TICKET_TOPIC_PREFIX = "friendly-opener:";

@@ -310,3 +310,113 @@ export function summarizeMessage(m: DiscordMessage) {
     pinned: Boolean(m.pinned),
   };
 }
+
+export type DiscordPermissionOverwrite = {
+  id: string;
+  type: 0 | 1;
+  allow: string;
+  deny: string;
+};
+
+export type DiscordGuildChannel = DiscordChannel & {
+  permission_overwrites?: DiscordPermissionOverwrite[];
+  topic?: string | null;
+};
+
+export type DiscordApplication = {
+  id: string;
+  name: string;
+  verify_key: string;
+};
+
+let cachedVerifyKey: string | null = null;
+
+export async function getApplication() {
+  return discordFetch<DiscordApplication>("/applications/@me");
+}
+
+export async function getInteractionVerifyKey(): Promise<string | null> {
+  const fromEnv = process.env.DISCORD_PUBLIC_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  if (cachedVerifyKey) return cachedVerifyKey;
+  const app = await getApplication();
+  if (!app.ok || !app.data.verify_key) return null;
+  cachedVerifyKey = app.data.verify_key;
+  return cachedVerifyKey;
+}
+
+export async function createGuildChannel(
+  guildId: string,
+  body: {
+    name: string;
+    type: number;
+    parent_id?: string | null;
+    topic?: string;
+    permission_overwrites?: DiscordPermissionOverwrite[];
+  },
+) {
+  return discordFetch<DiscordGuildChannel>(
+    `/guilds/${encodeURIComponent(guildId)}/channels`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+export async function modifyChannel(
+  channelId: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordGuildChannel>(
+    `/channels/${encodeURIComponent(channelId)}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
+
+export async function deleteChannel(channelId: string) {
+  return discordFetch<DiscordGuildChannel>(
+    `/channels/${encodeURIComponent(channelId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function editChannelPermissions(
+  channelId: string,
+  overwriteId: string,
+  body: { type: 0 | 1; allow: string; deny: string },
+) {
+  return discordFetch<null>(
+    `/channels/${encodeURIComponent(channelId)}/permissions/${encodeURIComponent(overwriteId)}`,
+    { method: "PUT", body: JSON.stringify(body) },
+  );
+}
+
+export async function createChannelMessageFull(
+  channelId: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordCreatedMessage>(
+    `/channels/${encodeURIComponent(channelId)}/messages`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+export async function interactionFollowup(
+  applicationId: string,
+  interactionToken: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordCreatedMessage>(
+    `/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(interactionToken)}`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+export async function interactionEditOriginal(
+  applicationId: string,
+  interactionToken: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordCreatedMessage>(
+    `/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(interactionToken)}/messages/@original`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
