@@ -24,6 +24,7 @@ import {
 } from "discord.js";
 import { handleDiscordInteraction } from "../lib/discord-interaction-handler";
 import { syncDiscordReferrals } from "../lib/discord-referrals";
+import { refreshMemberCountChannels } from "../lib/discord-stats";
 import type { DiscordInteraction } from "../lib/discord-interactions";
 
 function loadEnvFile(path: string) {
@@ -59,6 +60,8 @@ if (!token) {
 
 const API = "https://discord.com/api/v10";
 const REFERRAL_SYNC_MS = 5 * 60 * 1000;
+/** Channel renames are rate-limited; keep this modest. */
+const STATS_SYNC_MS = 10 * 60 * 1000;
 
 async function interactionCallback(
   interactionId: string,
@@ -168,6 +171,24 @@ async function syncReferralsSafe() {
   }
 }
 
+async function syncStatsSafe() {
+  try {
+    const res = await refreshMemberCountChannels();
+    if (res.ok) {
+      console.log(
+        `stats channels: Members: ${res.members} · Online: ${res.online}`,
+      );
+    } else {
+      console.warn("stats channels:", res.error);
+    }
+  } catch (e) {
+    console.warn(
+      "stats channels failed:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+}
+
 async function main() {
   const client = new Client({
     intents: [GatewayIntentBits.Guilds],
@@ -180,9 +201,13 @@ async function main() {
       "Reminder: clear Interactions Endpoint URL in Discord Developer Portal if Vercel still owns it.",
     );
     void syncReferralsSafe();
+    void syncStatsSafe();
     setInterval(() => {
       void syncReferralsSafe();
     }, REFERRAL_SYNC_MS);
+    setInterval(() => {
+      void syncStatsSafe();
+    }, STATS_SYNC_MS);
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
