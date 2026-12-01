@@ -135,26 +135,16 @@ async function pinStatsToTop(params: {
   const listed = await listGuildChannels(CUP_GUILD_ID);
   if (!listed.ok) return listed;
 
+  // Discord error 40009: only one parent_id change per request.
+  // Parent is already set in ensureLockedVoiceChannel — positions only here.
   const otherCategories = listed.data
     .filter((c) => c.type === 4 && c.id !== params.categoryId)
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 
-  const positions: Array<{
-    id: string;
-    position: number;
-    parent_id?: string | null;
-  }> = [
+  const positions: Array<{ id: string; position: number }> = [
     { id: params.categoryId, position: 0 },
-    {
-      id: params.membersChannelId,
-      position: 0,
-      parent_id: params.categoryId,
-    },
-    {
-      id: params.onlineChannelId,
-      position: 1,
-      parent_id: params.categoryId,
-    },
+    { id: params.membersChannelId, position: 0 },
+    { id: params.onlineChannelId, position: 1 },
   ];
 
   otherCategories.forEach((c, i) => {
