@@ -1,13 +1,16 @@
 /**
- * Locked (Connect-denied) voice channels that show member / online counts.
- * Discord only draws the lock + “can’t join” UI for voice channels — text
- * channels can’t be joined and don’t get that locked stats-line look.
+ * Private (lock-icon) voice channels that show member / online counts.
+ *
+ * Discord only shows the full lock icon (like kodari) when the channel is
+ * private: @everyone cannot View Channel. Connect-denied public voice still
+ * uses the speaker icon with a tiny lock badge — and people can still join.
  */
 import { CUP_GUILD_ID } from "@/lib/discord-ticket-config";
 import {
   createGuildChannel,
   getGuild,
   listGuildChannels,
+  listGuildRoles,
   modifyChannel,
   modifyGuildChannelPositions,
   type DiscordPermissionOverwrite,
@@ -20,11 +23,14 @@ const STREAM = 1 << 9;
 const USE_VAD = 1 << 25;
 const CREATE_INSTANT_INVITE = 1 << 0;
 
+/** Discord allows at most 100 overwrites per channel. */
+const MAX_OVERWRITES = 100;
+
 export const STATS_CATEGORY_NAME = "Server Stats";
 export const MEMBERS_CHANNEL_PREFIX = "Members:";
 export const ONLINE_CHANNEL_PREFIX = "Online:";
 
-const LOCK_DENY = String(
+const VOICE_DENY = String(
   CONNECT | SPEAK | STREAM | USE_VAD | CREATE_INSTANT_INVITE,
 );
 
@@ -37,9 +43,36 @@ function overwrite(
   return { id, type, allow, deny };
 }
 
-/** Visible in the list, locked so nobody can join. */
-function statsVoiceOverwrites(guildId: string): DiscordPermissionOverwrite[] {
-  return [overwrite(guildId, 0, String(VIEW_CHANNEL), LOCK_DENY)];
+/**
+ * Private voice overwrites → full lock icon in the sidebar.
+ * - @everyone: cannot view (makes the channel private) + cannot connect
+ * - every other role: can view, cannot connect (so members still see the counts)
+ */
+async function privateStatsOverwrites(guildId: string) {
+  const roles = await listGuildRoles(guildId);
+  if (!roles.ok) return { ok: false as const, error: roles.error };
+
+  const overwrites: DiscordPermissionOverwrite[] = [
+    overwrite(
+      guildId,
+      0,
+      "0",
+      String(VIEW_CHANNEL | CONNECT | SPEAK | STREAM | USE_VAD | CREATE_INSTANT_INVITE),
+    ),
+  ];
+
+  const others = roles.data
+    .filter((r) => r.id !== guildId)
+    .sort((a, b) => b.position - a.position);
+
+  for (const role of others) {
+    if (overwrites.length >= MAX_OVERWRITES) break;
+    overwrites.push(
+      overwrite(role.id, 0, String(VIEW_CHANNEL), VOICE_DENY),
+    );
+  }
+
+  return { ok: true as const, overwrites };
 }
 
 function membersName(count: number) {
@@ -58,6 +91,11 @@ async function ensureCategory() {
   const channels = await listGuildChannels(CUP_GUILD_ID);
   if (!channels.ok) return { ok: false as const, error: channels.error };
 
+  const overwritesRes = await privateStatsOverwrites(CUP_GUILD_ID);
+  if (!overwritesRes.ok) {
+    return { ok: false as const, error: overwritesRes.error };
+  }
+
   let category = channels.data.find(
     (c) =>
       c.type === 4 &&
@@ -67,25 +105,20 @@ async function ensureCategory() {
     const created = await createGuildChannel(CUP_GUILD_ID, {
       name: STATS_CATEGORY_NAME,
       type: 4,
-      permission_overwrites: [
-        // Category itself: visible, but voice connect denied for @everyone
-        // so children inherit a lock-friendly baseline.
-        overwrite(CUP_GUILD_ID, 0, String(VIEW_CHANNEL), LOCK_DENY),
-      ],
+      permission_overwrites: overwritesRes.overwrites,
     });
     if (!created.ok) return { ok: false as const, error: created.error };
     category = created.data;
   } else {
     await modifyChannel(category.id, {
-      permission_overwrites: [
-        overwrite(CUP_GUILD_ID, 0, String(VIEW_CHANNEL), LOCK_DENY),
-      ],
+      permission_overwrites: overwritesRes.overwrites,
     });
   }
 
   return {
     ok: true as const,
     categoryId: category.id,
+    overwrites: overwritesRes.overwrites,
     channels: channels.data,
   };
 }
@@ -94,6 +127,7 @@ async function ensureLockedVoiceChannel(params: {
   categoryId: string;
   prefix: string;
   name: string;
+  overwrites: DiscordPermissionOverwrite[];
   channels: {
     id: string;
     name?: string;
@@ -109,8 +143,7 @@ async function ensureLockedVoiceChannel(params: {
     const patched = await modifyChannel(existing.id, {
       name: params.name,
       parent_id: params.categoryId,
-      // Full overwrite replace so Connect stays denied (shows the lock).
-      permission_overwrites: statsVoiceOverwrites(CUP_GUILD_ID),
+      permission_overwrites: params.overwrites,
     });
     if (!patched.ok) return { ok: false as const, error: patched.error };
     return { ok: true as const, id: existing.id };
@@ -120,7 +153,7 @@ async function ensureLockedVoiceChannel(params: {
     name: params.name,
     type: 2,
     parent_id: params.categoryId,
-    permission_overwrites: statsVoiceOverwrites(CUP_GUILD_ID),
+    permission_overwrites: params.overwrites,
   });
   if (!created.ok) return { ok: false as const, error: created.error };
   return { ok: true as const, id: created.data.id };
@@ -155,7 +188,7 @@ async function pinStatsToTop(params: {
 }
 
 /**
- * Create/update locked voice channels:
+ * Create/update private lock-icon voice channels:
  *   Members: N
  *   Online: N
  * and pin their category to the top of the sidebar.
@@ -177,6 +210,7 @@ export async function refreshMemberCountChannels() {
     categoryId: cat.categoryId,
     prefix: MEMBERS_CHANNEL_PREFIX,
     name: membersName(members),
+    overwrites: cat.overwrites,
     channels: listed.data,
   });
   if (!membersCh.ok) return { ok: false as const, error: membersCh.error };
@@ -185,6 +219,7 @@ export async function refreshMemberCountChannels() {
     categoryId: cat.categoryId,
     prefix: ONLINE_CHANNEL_PREFIX,
     name: onlineName(online),
+    overwrites: cat.overwrites,
     channels: listed.data,
   });
   if (!onlineCh.ok) return { ok: false as const, error: onlineCh.error };

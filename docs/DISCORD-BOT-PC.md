@@ -41,7 +41,7 @@ Cup Discord bot online as …
 
 Referral invite scanning runs every 5 minutes.
 
-On ready (and every 10 minutes) the bot also refreshes a top-pinned **Server Stats** category with locked voice channels named `Members: N` and `Online: N`. Discord only shows the lock / non-joinable UI on voice channels (Connect denied for @everyone) — they are not usable rooms. The bot needs **Manage Channels** in the Cup guild.
+On ready (and every 10 minutes) the bot also refreshes a top-pinned **Server Stats** category with private voice channels named `Members: N` and `Online: N`. They use Discord’s private-channel lock icon (View denied for @everyone; View allowed / Connect denied for other roles) — same look as servers like kodari. Joins are kicked. Server Administrators can still bypass Discord permissions. The bot needs **Manage Channels** + **Move Members** (or Administrator) in the Cup guild.
 
 ## Stop / restart
 

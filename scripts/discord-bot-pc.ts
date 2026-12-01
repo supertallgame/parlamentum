@@ -24,7 +24,10 @@ import {
 } from "discord.js";
 import { handleDiscordInteraction } from "../lib/discord-interaction-handler";
 import { syncDiscordReferrals } from "../lib/discord-referrals";
-import { refreshMemberCountChannels } from "../lib/discord-stats";
+import {
+  refreshMemberCountChannels,
+} from "../lib/discord-stats";
+import { CUP_GUILD_ID } from "../lib/discord-ticket-config";
 import type { DiscordInteraction } from "../lib/discord-interactions";
 
 function loadEnvFile(path: string) {
@@ -171,13 +174,35 @@ async function syncReferralsSafe() {
   }
 }
 
-async function syncStatsSafe() {
+/** Stats channel ids last created/updated — used to eject joiners. */
+let statsVoiceChannelIds = new Set<string>();
+
+async function ejectStatsOccupants(client: Client) {
+  for (const id of statsVoiceChannelIds) {
+    try {
+      const ch = await client.channels.fetch(id);
+      if (!ch || !ch.isVoiceBased()) continue;
+      for (const [, member] of ch.members) {
+        await member.voice.disconnect("Server stats channel — not joinable").catch(() => {});
+      }
+    } catch {
+      /* ignore missing channel / missing perms */
+    }
+  }
+}
+
+async function syncStatsSafe(client: Client) {
   try {
     const res = await refreshMemberCountChannels();
     if (res.ok) {
+      statsVoiceChannelIds = new Set([
+        res.membersChannelId,
+        res.onlineChannelId,
+      ]);
       console.log(
         `stats channels: Members: ${res.members} · Online: ${res.online}`,
       );
+      await ejectStatsOccupants(client);
     } else {
       console.warn("stats channels:", res.error);
     }
@@ -191,7 +216,10 @@ async function syncStatsSafe() {
 
 async function main() {
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds],
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildVoiceStates,
+    ],
     partials: [Partials.Channel],
   });
 
@@ -201,13 +229,25 @@ async function main() {
       "Reminder: clear Interactions Endpoint URL in Discord Developer Portal if Vercel still owns it.",
     );
     void syncReferralsSafe();
-    void syncStatsSafe();
+    void syncStatsSafe(client);
     setInterval(() => {
       void syncReferralsSafe();
     }, REFERRAL_SYNC_MS);
     setInterval(() => {
-      void syncStatsSafe();
+      void syncStatsSafe(client);
     }, STATS_SYNC_MS);
+  });
+
+  // Immediately kick anyone who joins a stats “count” channel.
+  client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+    const joinedId = newState.channelId;
+    if (!joinedId || !statsVoiceChannelIds.has(joinedId)) return;
+    if (newState.guild.id !== CUP_GUILD_ID) return;
+    const member = newState.member;
+    if (!member) return;
+    void member.voice
+      .disconnect("Server stats channel — not joinable")
+      .catch(() => {});
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {

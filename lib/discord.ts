@@ -274,6 +274,18 @@ export async function listGuildRoles(guildId: string) {
   );
 }
 
+/** Patch a guild member (e.g. `{ channel_id: null }` to disconnect from voice). */
+export async function modifyGuildMember(
+  guildId: string,
+  userId: string,
+  body: Record<string, unknown>,
+) {
+  return discordFetch<DiscordMember>(
+    `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
+
 export type DiscordInvite = {
   code: string;
   uses?: number | null;
