@@ -41,7 +41,7 @@ Cup Discord bot online as …
 
 Referral invite scanning runs every 5 minutes.
 
-On ready (and every 10 minutes) the bot also refreshes **Server Stats** voice channels whose names show `Members: N` and `Online: N`. They are list-only (Connect denied) — not joinable rooms. The bot needs **Manage Channels** (and View Channel) in the Cup guild.
+On ready (and every 10 minutes) the bot also refreshes a top-pinned **Server Stats** category with locked voice channels named `Members: N` and `Online: N`. Discord only shows the lock / non-joinable UI on voice channels (Connect denied for @everyone) — they are not usable rooms. The bot needs **Manage Channels** in the Cup guild.
 
 ## Stop / restart
 

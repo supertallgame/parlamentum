@@ -391,6 +391,22 @@ export async function modifyChannel(
   );
 }
 
+/** Reorder channels / categories (lower position = higher in the sidebar). */
+export async function modifyGuildChannelPositions(
+  guildId: string,
+  positions: Array<{
+    id: string;
+    position: number;
+    parent_id?: string | null;
+    lock_permissions?: boolean;
+  }>,
+) {
+  return discordFetch<null>(
+    `/guilds/${encodeURIComponent(guildId)}/channels`,
+    { method: "PATCH", body: JSON.stringify(positions) },
+  );
+}
+
 export async function deleteChannel(channelId: string) {
   return discordFetch<DiscordGuildChannel>(
     `/channels/${encodeURIComponent(channelId)}`,
