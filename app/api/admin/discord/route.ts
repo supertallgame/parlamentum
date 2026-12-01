@@ -336,7 +336,7 @@ export async function POST(req: Request) {
       panelChannelId: setup.panelChannelId,
       messageId: setup.messageId,
       interactionsUrl:
-        "https://parlamentum-cup.vercel.app/api/discord/interactions",
+        "(clear in Discord Developer Portal — use npm run bot:pc on your PC)",
     });
   }
 
@@ -349,7 +349,7 @@ export async function POST(req: Request) {
       panelChannelId: setup.panelChannelId,
       messageId: setup.messageId,
       interactionsUrl:
-        "https://parlamentum-cup.vercel.app/api/discord/interactions",
+        "(clear in Discord Developer Portal — use npm run bot:pc on your PC)",
     });
   }
 
@@ -362,7 +362,7 @@ export async function POST(req: Request) {
       panelChannelId: setup.panelChannelId,
       messageId: setup.messageId,
       interactionsUrl:
-        "https://parlamentum-cup.vercel.app/api/discord/interactions",
+        "(clear in Discord Developer Portal — use npm run bot:pc on your PC)",
     });
   }
 

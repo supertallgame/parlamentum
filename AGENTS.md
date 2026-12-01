@@ -1,5 +1,9 @@
 # Agent instructions — cloud session
 
+## Discord bot (PC)
+
+Cup Discord tickets run from the human’s PC for now (`npm run bot:pc`), not Vercel. Do not point Interactions Endpoint URL at parlamentum-cup.vercel.app while it is disabled. Clear that URL in the Discord Developer Portal so Gateway delivery works.
+
 ## Parlamentum shifts (priority)
 
 Operate the Supertallgamer Parlamentum account via the game agent at `/tmp/Parlamentum` (Bearer API, cloud tmux).

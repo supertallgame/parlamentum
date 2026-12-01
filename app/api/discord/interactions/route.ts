@@ -1,30 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { getInteractionVerifyKey } from "@/lib/discord";
+import { handleDiscordInteraction } from "@/lib/discord-interaction-handler";
 import {
-  InteractionResponseType,
-  InteractionType,
-  MessageFlags,
   verifyDiscordInteraction,
   type DiscordInteraction,
 } from "@/lib/discord-interactions";
-import { CUSTOM_IDS } from "@/lib/discord-ticket-config";
-import {
-  markReferralDone,
-  removeReferralTicketChannel,
-  syncDiscordReferrals,
-} from "@/lib/discord-referrals";
-import {
-  acceptPlayerApplication,
-  addMemberToTicket,
-  applyRoleFromCustomId,
-  beginAddMember,
-  closeFriendlyTicket,
-  denyPlayerApplication,
-  openApplyTicket,
-  openFriendlyTicket,
-  openSupportTicket,
-  removeTicketChannel,
-} from "@/lib/discord-tickets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,9 +15,11 @@ function jsonResponse(data: unknown, status = 200) {
 }
 
 /**
- * Discord Interactions Endpoint — responds to ticket buttons/selects.
- * Interactions Endpoint URL:
- *   https://parlamentum-cup.vercel.app/api/discord/interactions
+ * Discord Interactions Endpoint (optional while the PC gateway bot is running).
+ *
+ * Prefer the local gateway process (`npm run bot:pc`) for now — clear the
+ * Interactions Endpoint URL in the Discord Developer Portal so Discord delivers
+ * button clicks over the Gateway instead of this HTTP URL.
  */
 export async function POST(req: Request) {
   const signature = req.headers.get("x-signature-ed25519") || "";
@@ -60,185 +42,11 @@ export async function POST(req: Request) {
     return jsonResponse({ error: "Invalid JSON" }, 400);
   }
 
-  if (interaction.type === InteractionType.PING) {
+  const handled = await handleDiscordInteraction(interaction);
+  if (handled.after) {
     after(() => {
-      void syncDiscordReferrals();
-    });
-    return jsonResponse({ type: InteractionResponseType.PONG });
-  }
-
-  // Keep referral invite scanning warm/live alongside normal bot clicks.
-  after(() => {
-    void syncDiscordReferrals();
-  });
-
-  if (interaction.type !== InteractionType.MESSAGE_COMPONENT) {
-    return jsonResponse({
-      type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-      data: {
-        content: "This bot only handles ticket buttons right now.",
-        flags: MessageFlags.EPHEMERAL,
-      },
+      void Promise.resolve(handled.after?.());
     });
   }
-
-  const customId = interaction.data?.custom_id || "";
-
-  try {
-    if (customId === CUSTOM_IDS.openTicket) {
-      const result = await openFriendlyTicket(interaction);
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: result,
-      });
-    }
-
-    if (customId === CUSTOM_IDS.supportOpenTicket) {
-      const result = await openSupportTicket(interaction);
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: result,
-      });
-    }
-
-    const applyRole = applyRoleFromCustomId(customId);
-    if (applyRole) {
-      const result = await openApplyTicket(interaction, applyRole);
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: result,
-      });
-    }
-
-    if (
-      customId === CUSTOM_IDS.addMember ||
-      customId === CUSTOM_IDS.supportAddMember ||
-      customId === CUSTOM_IDS.applyAddMember
-    ) {
-      const selectId =
-        customId === CUSTOM_IDS.supportAddMember
-          ? CUSTOM_IDS.supportAddMemberSelect
-          : customId === CUSTOM_IDS.applyAddMember
-            ? CUSTOM_IDS.applyAddMemberSelect
-            : CUSTOM_IDS.addMemberSelect;
-      const result = await beginAddMember(interaction, selectId);
-      if (!result.ok) {
-        return jsonResponse({
-          type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-          data: {
-            content: result.content,
-            flags: result.flags,
-          },
-        });
-      }
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: {
-          content: result.content,
-          flags: result.flags,
-          components: result.components,
-        },
-      });
-    }
-
-    if (
-      customId === CUSTOM_IDS.addMemberSelect ||
-      customId === CUSTOM_IDS.supportAddMemberSelect ||
-      customId === CUSTOM_IDS.applyAddMemberSelect
-    ) {
-      const result = await addMemberToTicket(interaction);
-      return jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: result,
-      });
-    }
-
-    if (
-      customId === CUSTOM_IDS.closeTicket ||
-      customId === CUSTOM_IDS.supportCloseTicket ||
-      customId === CUSTOM_IDS.applyCloseTicket
-    ) {
-      const result = await closeFriendlyTicket(interaction);
-      const { deleteChannelId, ...reply } = result;
-      const response = jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: reply,
-      });
-      if (deleteChannelId) {
-        void (async () => {
-          await new Promise((r) => setTimeout(r, 1200));
-          await removeTicketChannel(deleteChannelId);
-        })();
-      }
-      return response;
-    }
-
-    if (customId === CUSTOM_IDS.applyAcceptPlayer) {
-      const result = await acceptPlayerApplication(interaction);
-      const { deleteChannelId, ...reply } = result;
-      const response = jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: reply,
-      });
-      if (deleteChannelId) {
-        void (async () => {
-          await new Promise((r) => setTimeout(r, 1500));
-          await removeTicketChannel(deleteChannelId);
-        })();
-      }
-      return response;
-    }
-
-    if (customId === CUSTOM_IDS.applyDenyPlayer) {
-      const result = await denyPlayerApplication(interaction);
-      const { deleteChannelId, ...reply } = result;
-      const response = jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: reply,
-      });
-      if (deleteChannelId) {
-        void (async () => {
-          await new Promise((r) => setTimeout(r, 1500));
-          await removeTicketChannel(deleteChannelId);
-        })();
-      }
-      return response;
-    }
-
-    if (customId === CUSTOM_IDS.referralDone) {
-      const result = await markReferralDone(interaction);
-      const { deleteChannelId, ...reply } = result;
-      const response = jsonResponse({
-        type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-        data: reply,
-      });
-      if (deleteChannelId) {
-        void (async () => {
-          await new Promise((r) => setTimeout(r, 1500));
-          await removeReferralTicketChannel(deleteChannelId);
-        })();
-      }
-      return response;
-    }
-
-  } catch (e) {
-    return jsonResponse({
-      type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-      data: {
-        content:
-          e instanceof Error
-            ? `Ticket action failed: ${e.message}`
-            : "Ticket action failed.",
-        flags: MessageFlags.EPHEMERAL,
-      },
-    });
-  }
-
-  return jsonResponse({
-    type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
-    data: {
-      content: "Unknown ticket action.",
-      flags: MessageFlags.EPHEMERAL,
-    },
-  });
+  return jsonResponse(handled.reply);
 }

@@ -40,6 +40,21 @@ Dev server: [http://127.0.0.1:3847](http://127.0.0.1:3847)
 
 Set `ADMIN_DOOR_CODE` in `.env.local` (see `.env.example`). Without `DATABASE_URL`, data uses in-memory PGlite (fine for local testing; resets when the process stops). On Vercel, set `ADMIN_DOOR_CODE` and a Postgres `DATABASE_URL` (Neon).
 
+## Discord bot on your PC (preferred for now)
+
+Vercel hosting is paused — run the ticket bot from your PC via Discord Gateway (no public URL). Full steps: [`docs/DISCORD-BOT-PC.md`](docs/DISCORD-BOT-PC.md).
+
+1. Put `DISCORD_BOT_TOKEN` in `.env.local`.
+2. Discord Developer Portal → your application → **Interactions Endpoint URL** → **clear it** → Save.  
+   If the old Vercel URL stays there, button clicks still go to the dead deploy.
+3. Start the bot and leave the terminal open:
+
+```bash
+npm run bot:pc
+```
+
+Referral invite scanning runs every 5 minutes while the process is up.
+
 ## Build
 
 ```bash
