@@ -430,6 +430,16 @@ export async function editChannelMessage(
   );
 }
 
+export async function deleteChannelMessage(
+  channelId: string,
+  messageId: string,
+) {
+  return discordFetch<null>(
+    `/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`,
+    { method: "DELETE" },
+  );
+}
+
 /** Assign a role to a guild member (bot needs Manage Roles / Administrator). */
 export async function addGuildMemberRole(
   guildId: string,

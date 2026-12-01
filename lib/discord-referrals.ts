@@ -16,14 +16,17 @@ import {
   createChannelMessageFull,
   createGuildChannel,
   deleteChannel,
+  deleteChannelMessage,
   editChannelMessage,
   getBotUser,
+  listChannelMessages,
   listGuildChannels,
   listGuildInvites,
   listGuildMembers,
   modifyChannel,
   type DiscordInvite,
   type DiscordMember,
+  type DiscordMessage,
   type DiscordPermissionOverwrite,
 } from "@/lib/discord";
 import type { DiscordInteraction } from "@/lib/discord-interactions";
@@ -259,6 +262,46 @@ async function buildBoardContent() {
   };
 }
 
+const BOARD_EMBED_TITLE = "Referrals Desk";
+
+function isBoardMessage(msg: DiscordMessage, botId: string) {
+  if (msg.author?.id !== botId) return false;
+  return (msg.embeds || []).some(
+    (e) => (e.title || "").trim().toLowerCase() === BOARD_EMBED_TITLE.toLowerCase(),
+  );
+}
+
+/**
+ * Prefer the oldest existing Referrals Desk post in the panel channel so a
+ * fresh local DB / PC restart does not spawn a duplicate empty board.
+ */
+async function findExistingBoardMessageIds(channelId: string): Promise<{
+  keepId: string | null;
+  duplicateIds: string[];
+}> {
+  const bot = await getBotUser();
+  if (!bot.ok) return { keepId: null, duplicateIds: [] };
+  const listed = await listChannelMessages(channelId, 100);
+  if (!listed.ok) return { keepId: null, duplicateIds: [] };
+
+  const boards = listed.data
+    .filter((m) => isBoardMessage(m, bot.data.id))
+    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+
+  if (!boards.length) return { keepId: null, duplicateIds: [] };
+  return {
+    keepId: boards[0].id,
+    duplicateIds: boards.slice(1).map((m) => m.id),
+  };
+}
+
+async function referralRowCount() {
+  const rows = await sql<{ n: string | number }>(
+    `select count(*)::int as n from discord_referrals`,
+  );
+  return Number(rows[0]?.n || 0);
+}
+
 export async function refreshReferralBoard() {
   const panel = await resolvePanelChannelId();
   if (!panel.ok) return { ok: false as const, error: panel.error };
@@ -269,10 +312,49 @@ export async function refreshReferralBoard() {
     // Discord keeps old buttons unless we explicitly clear them.
     components: [],
   };
-  const messageId = await getMeta("board_message_id");
-  if (messageId) {
-    const edited = await editChannelMessage(panel.id, messageId, body);
-    if (edited.ok) return { ok: true as const, channelId: panel.id, messageId };
+
+  const knownId =
+    (await getMeta("board_message_id")) ||
+    process.env.DISCORD_REFERRAL_BOARD_MESSAGE_ID?.trim() ||
+    null;
+  const localRows = await referralRowCount();
+  const found = await findExistingBoardMessageIds(panel.id);
+
+  async function cleanupDuplicates(keepId: string) {
+    const ids = new Set<string>(found.duplicateIds);
+    if (found.keepId && found.keepId !== keepId) ids.add(found.keepId);
+    for (const dup of ids) {
+      if (dup === keepId) continue;
+      await deleteChannelMessage(panel.id, dup);
+    }
+  }
+
+  // Edit a known message id when we still have DB state for it.
+  if (knownId) {
+    const edited = await editChannelMessage(panel.id, knownId, body);
+    if (edited.ok) {
+      await setMeta("board_message_id", knownId);
+      await cleanupDuplicates(knownId);
+      return { ok: true as const, channelId: panel.id, messageId: knownId };
+    }
+  }
+
+  // Fresh PC/local DB: reclaim the oldest Discord board post instead of posting again.
+  if (found.keepId) {
+    await setMeta("board_message_id", found.keepId);
+    // Don't blank a populated Discord board when this host's DB has no rows yet.
+    if (localRows > 0) {
+      const edited = await editChannelMessage(panel.id, found.keepId, body);
+      if (!edited.ok) {
+        return { ok: false as const, error: edited.error };
+      }
+    }
+    await cleanupDuplicates(found.keepId);
+    return {
+      ok: true as const,
+      channelId: panel.id,
+      messageId: found.keepId,
+    };
   }
 
   const posted = await createChannelMessageFull(panel.id, body);
