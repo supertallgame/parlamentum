@@ -1,9 +1,10 @@
 /**
- * Private (lock-icon) voice channels that show member / online counts.
+ * Non-joinable voice channels that show member / online counts.
  *
- * Discord only shows the full lock icon (like kodari) when the channel is
- * private: @everyone cannot View Channel. Connect-denied public voice still
- * uses the speaker icon with a tiny lock badge — and people can still join.
+ * Visible to everyone (View allowed for @everyone). Connect denied for
+ * @everyone and every role so members get Discord’s lock icon (same idea as
+ * kodari). Server Administrators always bypass channel perms in Discord, so
+ * they may still see a speaker and can join — the bot kicks joiners.
  */
 import { CUP_GUILD_ID } from "@/lib/discord-ticket-config";
 import {
@@ -44,21 +45,15 @@ function overwrite(
 }
 
 /**
- * Private voice overwrites → full lock icon in the sidebar.
- * - @everyone: cannot view (makes the channel private) + cannot connect
- * - every other role: can view, cannot connect (so members still see the counts)
+ * Everyone can see the channel; nobody (except Discord Administrators) can join.
+ * Denying Connect on @everyone + each role is what makes members see the lock.
  */
-async function privateStatsOverwrites(guildId: string) {
+async function statsOverwrites(guildId: string) {
   const roles = await listGuildRoles(guildId);
   if (!roles.ok) return { ok: false as const, error: roles.error };
 
   const overwrites: DiscordPermissionOverwrite[] = [
-    overwrite(
-      guildId,
-      0,
-      "0",
-      String(VIEW_CHANNEL | CONNECT | SPEAK | STREAM | USE_VAD | CREATE_INSTANT_INVITE),
-    ),
+    overwrite(guildId, 0, String(VIEW_CHANNEL), VOICE_DENY),
   ];
 
   const others = roles.data
@@ -67,9 +62,8 @@ async function privateStatsOverwrites(guildId: string) {
 
   for (const role of others) {
     if (overwrites.length >= MAX_OVERWRITES) break;
-    overwrites.push(
-      overwrite(role.id, 0, String(VIEW_CHANNEL), VOICE_DENY),
-    );
+    // Explicit Connect deny per role so role Allows don’t override @everyone.
+    overwrites.push(overwrite(role.id, 0, String(VIEW_CHANNEL), VOICE_DENY));
   }
 
   return { ok: true as const, overwrites };
@@ -91,7 +85,7 @@ async function ensureCategory() {
   const channels = await listGuildChannels(CUP_GUILD_ID);
   if (!channels.ok) return { ok: false as const, error: channels.error };
 
-  const overwritesRes = await privateStatsOverwrites(CUP_GUILD_ID);
+  const overwritesRes = await statsOverwrites(CUP_GUILD_ID);
   if (!overwritesRes.ok) {
     return { ok: false as const, error: overwritesRes.error };
   }
@@ -169,7 +163,6 @@ async function pinStatsToTop(params: {
   if (!listed.ok) return listed;
 
   // Discord error 40009: only one parent_id change per request.
-  // Parent is already set in ensureLockedVoiceChannel — positions only here.
   const otherCategories = listed.data
     .filter((c) => c.type === 4 && c.id !== params.categoryId)
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
@@ -188,7 +181,7 @@ async function pinStatsToTop(params: {
 }
 
 /**
- * Create/update private lock-icon voice channels:
+ * Create/update everyone-visible, non-joinable voice channels:
  *   Members: N
  *   Online: N
  * and pin their category to the top of the sidebar.
