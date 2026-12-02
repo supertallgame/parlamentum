@@ -22,13 +22,18 @@ import {
   Partials,
   type Interaction,
 } from "discord.js";
+import { interactionEditOriginal } from "../lib/discord";
 import { handleDiscordInteraction } from "../lib/discord-interaction-handler";
 import { syncDiscordReferrals } from "../lib/discord-referrals";
 import {
   refreshMemberCountChannels,
 } from "../lib/discord-stats";
 import { CUP_GUILD_ID } from "../lib/discord-ticket-config";
-import type { DiscordInteraction } from "../lib/discord-interactions";
+import {
+  InteractionResponseType,
+  MessageFlags,
+  type DiscordInteraction,
+} from "../lib/discord-interactions";
 
 function loadEnvFile(path: string) {
   if (!existsSync(path)) return;
