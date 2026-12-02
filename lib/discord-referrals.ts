@@ -809,8 +809,12 @@ export async function markReferralDone(
     return { content: "Referral record not found.", flags: MessageFlags.EPHEMERAL };
   }
   if (row.status === "claimed") {
+    void (async () => {
+      await new Promise((r) => setTimeout(r, 800));
+      await deleteChannel(channelId).catch(() => {});
+    })();
     return {
-      content: "This referral was already marked Done.",
+      content: "This referral was already marked Done — closing channel.",
       flags: MessageFlags.EPHEMERAL,
       deleteChannelId: channelId,
     };
@@ -835,6 +839,12 @@ export async function markReferralDone(
   });
 
   await refreshReferralBoard();
+
+  // Close even if the interaction ack/after-hook fails (Discord 10062).
+  void (async () => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await deleteChannel(channelId).catch(() => {});
+  })();
 
   return {
     content: `Referral marked Done — ${row.reward_gold}g claim closed.`,
