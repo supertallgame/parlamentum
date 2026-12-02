@@ -251,14 +251,29 @@ async function main() {
   });
 
   client.on(Events.InteractionCreate, async (interaction) => {
+    // Discord requires an ack within ~3s. Defer first, then do ticket work.
+    let deferred = false;
     try {
+      await interactionCallback(interaction.id, interaction.token, {
+        type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE,
+        data: { flags: MessageFlags.EPHEMERAL },
+      });
+      deferred = true;
+
       const payload = toPayload(interaction);
       const handled = await handleDiscordInteraction(payload);
-      await interactionCallback(
-        interaction.id,
+      const data = handled.reply.data || {
+        content: "Done.",
+        flags: MessageFlags.EPHEMERAL,
+      };
+      const edited = await interactionEditOriginal(
+        interaction.applicationId,
         interaction.token,
-        handled.reply,
+        data,
       );
+      if (!edited.ok) {
+        console.warn("interaction edit:", edited.error);
+      }
       if (handled.after) {
         void Promise.resolve(handled.after()).catch((err) => {
           console.error(
@@ -273,12 +288,25 @@ async function main() {
         err instanceof Error ? err.message : err,
       );
       try {
-        if (interaction.isRepliable() && !interaction.replied && !interaction.deferred) {
+        if (deferred) {
+          await interactionEditOriginal(
+            interaction.applicationId,
+            interaction.token,
+            {
+              content: "Bot error handling that button. Try again.",
+              flags: MessageFlags.EPHEMERAL,
+            },
+          );
+        } else if (
+          interaction.isRepliable() &&
+          !interaction.replied &&
+          !interaction.deferred
+        ) {
           await interactionCallback(interaction.id, interaction.token, {
-            type: 4,
+            type: InteractionResponseType.CHANNEL_MESSAGE_WITH_SOURCE,
             data: {
               content: "Bot error handling that button. Try again.",
-              flags: 64,
+              flags: MessageFlags.EPHEMERAL,
             },
           });
         }
