@@ -33,6 +33,7 @@ export const CUP_NATIONS = [
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
   { name: "Pernambuco", color: "#84cc16" }, // lime (was gold; clash with Northern Mexico)
   { name: "República Federativa de Minas Gerais", color: "#6366f1" }, // indigo (was lime; clash with Pernambuco)
+  { name: "REPÚBLICA DE MÁLAGA-CÁDIZ", color: "#f43f5e" }, // rose (was gold; clash with Northern Mexico)
   { name: "Republic of Delaware", color: "#1e3a8a" }, // navy (older name)
 ] as const;
 
@@ -63,6 +64,10 @@ const COLOR_ALIASES: Record<string, string> = {
   "minas gerais": "República Federativa de Minas Gerais",
   "santa catarina": "Republica de Lebron",
   "republica de lebron": "Republica de Lebron",
+  "república de málaga-cádiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
+  "republica de malaga-cadiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
+  "malaga-cadiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
+  "málaga-cádiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
 };
 
 export function isCupCountry(value: string): value is CupCountry {

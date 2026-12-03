@@ -168,6 +168,17 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     region: "Southeast Brazil",
     style: "Solid · Set pieces · Highland patience",
   },
+  {
+    name: "REPÚBLICA DE MÁLAGA-CÁDIZ",
+    slug: "republica-de-malaga-cadiz",
+    tagline: "Rose kits, Andalusian coast",
+    summary:
+      "Málaga-Cádiz join the Cup in rose — Mediterranean tempo, tight coastal duels, and a southern Spanish identity under president Supreme_Leader_Hussein.",
+    about:
+      "The REPÚBLICA DE MÁLAGA-CÁDIZ enlisted under president Supreme_Leader_Hussein. Rose kits keep them clear of Northern Mexico’s gold on the board. Expect quick combinations along the flank, stubborn midfield fights, and an Andalusian Cup project that grows as the XI fills.",
+    region: "Andalusia",
+    style: "Coastal tempo · Combinations · Tight duels",
+  },
 ];
 
 const BY_NAME = new Map(
