@@ -22,8 +22,8 @@ export default function BotTermsPage() {
         <section>
           <h2 className="text-base font-semibold text-white">1. What this is</h2>
           <p className="mt-2">
-            These terms cover the official Parlamentum Cup Discord application
-            (“the Bot”), used for Cup staff tools, friendly-match tickets, and
+            These terms cover the Parlamentum Cup Discord application (“the
+            Bot”), used for Cup staff tools, friendly-match tickets, and
             related Discord helpers for the Parlamentum Cup community.
           </p>
         </section>
@@ -31,9 +31,9 @@ export default function BotTermsPage() {
         <section>
           <h2 className="text-base font-semibold text-white">2. Who may use it</h2>
           <p className="mt-2">
-            The Bot is for members of the Official Parlamentum Worldcup Discord
-            server and Cup staff. Access to ticket channels and admin actions
-            follows Discord roles configured by the server owners.
+            The Bot is for members of the Parlamentum Worldcup Discord server
+            and Cup staff. Access to ticket channels and admin actions follows
+            Discord roles configured by the server owners.
           </p>
         </section>
 
@@ -60,7 +60,7 @@ export default function BotTermsPage() {
           <h2 className="text-base font-semibold text-white">5. Contact</h2>
           <p className="mt-2">
             Questions about these terms: message Supertallgamer on Parlamentum
-            or in the Official Parlamentum Worldcup Discord.
+            or in the Parlamentum Worldcup Discord.
           </p>
         </section>
       </div>

@@ -240,7 +240,7 @@ async function buildBoardContent() {
       {
         title: "Referrals Desk",
         description:
-          `Invite people to the Official Parlamentum Worldcup Discord.\n` +
+          `Invite people to the Parlamentum Worldcup Discord.\n` +
           `When someone joins with **your invite**, you earn **${REFERRAL_REWARD_GOLD} gold**.\n\n` +
           `A private ticket opens for **Owner / Founder** + you. They click **Done** after paying.`,
         color: 0xeab308,

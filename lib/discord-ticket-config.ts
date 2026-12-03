@@ -1,5 +1,5 @@
 /**
- * Ticket config for Official Parlamentum Worldcup.
+ * Ticket config for Parlamentum Worldcup.
  * Override with env when needed; defaults match the live server.
  */
 

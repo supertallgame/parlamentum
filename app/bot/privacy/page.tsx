@@ -23,8 +23,8 @@ export default function BotPrivacyPage() {
           <h2 className="text-base font-semibold text-white">1. Overview</h2>
           <p className="mt-2">
             This policy explains what the Parlamentum Cup Discord Bot (“the
-            Bot”) processes while helping run the Official Parlamentum Worldcup
-            Discord server and Cup staff tools.
+            Bot”) processes while helping run the Parlamentum Worldcup Discord
+            server and Cup staff tools.
           </p>
         </section>
 
@@ -84,7 +84,7 @@ export default function BotPrivacyPage() {
           <h2 className="text-base font-semibold text-white">7. Contact</h2>
           <p className="mt-2">
             Privacy questions: message Supertallgamer on Parlamentum or in the
-            Official Parlamentum Worldcup Discord.
+            Parlamentum Worldcup Discord.
           </p>
         </section>
       </div>
