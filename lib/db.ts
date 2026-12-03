@@ -13,13 +13,14 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
+    const isLocal =
+      databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
+    const isRailwayInternal = databaseUrl.includes(".railway.internal");
     pool ??= new pg.Pool({
       connectionString: databaseUrl,
       max: 5,
-      ssl:
-        databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1")
-          ? undefined
-          : true,
+      // Railway private Postgres is plain TCP; public proxy uses a self-signed chain.
+      ssl: isLocal || isRailwayInternal ? undefined : { rejectUnauthorized: false },
     });
     pgReady ??= ensurePostgres().catch((error: unknown) => {
       pgReady = undefined;

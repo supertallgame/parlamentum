@@ -9,8 +9,14 @@ if (url === "" || files.length === 0) {
   console.log("migrate: nothing to do");
   process.exit(0);
 }
+const connectionString = process.env.DATABASE_URL_UNPOOLED?.trim() || url;
+const isLocal =
+  connectionString.includes("localhost") ||
+  connectionString.includes("127.0.0.1");
+const isRailwayInternal = connectionString.includes(".railway.internal");
 const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url,
+  connectionString,
+  ssl: isLocal || isRailwayInternal ? undefined : { rejectUnauthorized: false },
 });
 await client.connect();
 try {
