@@ -26,13 +26,24 @@ function slugify(name: string): string {
 /** Profiles keyed by exact Cup / president country name. */
 export const COUNTRY_PROFILES: CountryProfile[] = [
   {
+    name: "Great People's Republic of Delaware",
+    slug: "great-peoples-republic-of-delaware",
+    tagline: "Small state, sharp edges",
+    summary:
+      "A compact Atlantic republic that punches above its size — disciplined midfield, navy kits, and a Cup desk under president Birtita.",
+    about:
+      "Delaware enlisted as the Great Republic of Delaware and later took the live name Great People's Republic of Delaware. Their football identity stays compact shape, quick transitions, and stubborn defending. Expect tight lines, few wasted passes, and a squad that knows every inch of the pitch by role.",
+    region: "Mid-Atlantic",
+    style: "Compact · Counter · Set pieces",
+  },
+  {
     name: "Great Republic of Delaware",
     slug: "great-republic-of-delaware",
     tagline: "Small state, sharp edges",
     summary:
-      "A compact Atlantic republic that punches above its size — disciplined midfield, navy kits, and a president who treats every Cup fixture like a border dispute.",
+      "Legacy Cup label for Great People's Republic of Delaware — same navy kits, Mid-Atlantic compact style.",
     about:
-      "The Great Republic of Delaware entered the Parlamentum Cup as an early volunteer nation. Their football identity is built on compact shape, quick transitions, and stubborn defending. Expect tight lines, few wasted passes, and a squad that knows every inch of the pitch by role.",
+      "Great Republic of Delaware was the enlistment name before the live rename to Great People's Republic of Delaware.",
     region: "Mid-Atlantic",
     style: "Compact · Counter · Set pieces",
   },
@@ -70,13 +81,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     style: "Wide · Vertical · High tempo",
   },
   {
+    name: "República Iberoamericana",
+    slug: "republica-iberoamericana",
+    tagline: "Southern coast, purple kits",
+    summary:
+      "República Iberoamericana (formerly Santa Catarina / Republica de Lebron) join the Cup in violet — short combinations, clever movement between the lines, under president Abszus.",
+    about:
+      "This Cup nation enlisted as Santa Catarina, played as Republica de Lebron, then took the live name República Iberoamericana. Technical midfield triangles and purple kits mark them on the board.",
+    region: "Southern Brazil",
+    style: "Technical · Combinations · Between the lines",
+  },
+  {
     name: "Republica de Lebron",
     slug: "republica-de-lebron",
     tagline: "Southern coast, purple kits",
     summary:
-      "Republica de Lebron (formerly Santa Catarina) join the Cup in violet — short combinations, clever movement between the lines, and coastal confidence under president devonfan.",
+      "Legacy Cup label for República Iberoamericana — same violet kits, southern Brazil project.",
     about:
-      "Republica de Lebron enlisted as Santa Catarina and later took their live in-game name. Technical midfield triangles and purple kits mark them on the board.",
+      "Republica de Lebron was the Cup name after Santa Catarina and before República Iberoamericana.",
     region: "Southern Brazil",
     style: "Technical · Combinations · Between the lines",
   },
@@ -85,9 +107,9 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     slug: "santa-catarina",
     tagline: "Southern coast, purple kits",
     summary:
-      "Legacy Cup label for Republica de Lebron — same nation, same purple kits under president devonfan.",
+      "Legacy Cup label for República Iberoamericana — same nation, same purple kits.",
     about:
-      "Santa Catarina was the enlistment name before the in-game rename to Republica de Lebron.",
+      "Santa Catarina was the enlistment name before Republica de Lebron, then República Iberoamericana.",
     region: "Southern Brazil",
     style: "Technical · Combinations · Between the lines",
   },
@@ -147,13 +169,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     style: "Possession · Width · Structured",
   },
   {
+    name: "União Federal Nordestina",
+    slug: "uniao-federal-nordestina",
+    tagline: "Lime kits, northeast coast",
+    summary:
+      "União Federal Nordestina (formerly Pernambuco) enter the Cup in lime — quick transitions from the northeast coast, tight midfield fights, under president Viscount.",
+    about:
+      "This Cup nation enlisted as Pernambuco and later took the live name União Federal Nordestina. Lime kits keep them clear of Northern Mexico’s gold on the board. Expect coastal pace, stubborn defending in the middle third, and a Northeast Brazilian identity that grows with every new Cup player.",
+    region: "Northeast Brazil",
+    style: "Transitions · Compact · Coastal pace",
+  },
+  {
     name: "Pernambuco",
     slug: "pernambuco",
     tagline: "Lime kits, northeast coast",
     summary:
-      "Pernambuco enter the Cup in lime — quick transitions from the Recife coast, tight midfield fights, and a desk that wants the XI filled fast.",
+      "Legacy Cup label for União Federal Nordestina — same lime kits, northeast Brazil project.",
     about:
-      "Pernambuco enlisted under president Hugh-man. Lime kits keep them clear of Northern Mexico’s gold on the board. Expect coastal pace, stubborn defending in the middle third, and a Northeast Brazilian identity that grows with every new Cup player.",
+      "Pernambuco was the enlistment name before the live rename to União Federal Nordestina.",
     region: "Northeast Brazil",
     style: "Transitions · Compact · Coastal pace",
   },
@@ -169,13 +202,24 @@ export const COUNTRY_PROFILES: CountryProfile[] = [
     style: "Solid · Set pieces · Highland patience",
   },
   {
+    name: "República Federal de Iberia",
+    slug: "republica-federal-de-iberia",
+    tagline: "Rose kits, Andalusian coast",
+    summary:
+      "República Federal de Iberia (formerly Málaga-Cádiz) join the Cup in rose — Mediterranean tempo, tight coastal duels, under president Supreme_Leader_Hussein.",
+    about:
+      "This Cup nation enlisted as REPÚBLICA DE MÁLAGA-CÁDIZ and later took the live name República Federal de Iberia. Rose kits keep them clear of Northern Mexico’s gold on the board. Expect quick combinations along the flank, stubborn midfield fights, and an Iberian Cup project that grows as the XI fills.",
+    region: "Andalusia / Iberia",
+    style: "Coastal tempo · Combinations · Tight duels",
+  },
+  {
     name: "REPÚBLICA DE MÁLAGA-CÁDIZ",
     slug: "republica-de-malaga-cadiz",
     tagline: "Rose kits, Andalusian coast",
     summary:
-      "Málaga-Cádiz join the Cup in rose — Mediterranean tempo, tight coastal duels, and a southern Spanish identity under president Supreme_Leader_Hussein.",
+      "Legacy Cup label for República Federal de Iberia — same rose kits under Supreme_Leader_Hussein.",
     about:
-      "The REPÚBLICA DE MÁLAGA-CÁDIZ enlisted under president Supreme_Leader_Hussein. Rose kits keep them clear of Northern Mexico’s gold on the board. Expect quick combinations along the flank, stubborn midfield fights, and an Andalusian Cup project that grows as the XI fills.",
+      "REPÚBLICA DE MÁLAGA-CÁDIZ was the enlistment name before the live rename to República Federal de Iberia.",
     region: "Andalusia",
     style: "Coastal tempo · Combinations · Tight duels",
   },
@@ -216,6 +260,11 @@ const SLUG_NAME_ALIASES: Record<string, string> = {
   greenland: "The Republic of Northern Islands",
   "baffin-island": "The Republic of Northern Islands",
   "republic-of-baffin-island": "The Republic of Northern Islands",
+  "great-republic-of-delaware": "Great People's Republic of Delaware",
+  "republica-de-lebron": "República Iberoamericana",
+  "santa-catarina": "República Iberoamericana",
+  pernambuco: "União Federal Nordestina",
+  "republica-de-malaga-cadiz": "República Federal de Iberia",
 };
 
 export function resolveCountryNameFromSlug(

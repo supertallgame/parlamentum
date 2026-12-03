@@ -21,11 +21,20 @@ export const ENLISTED_REGION_SEEDS: {
 }[] = [
   {
     slug: "us-delaware",
-    aliases: ["Great Republic of Delaware", "Republic of Delaware", "Delaware"],
+    aliases: [
+      "Great People's Republic of Delaware",
+      "Great Republic of Delaware",
+      "Republic of Delaware",
+      "Delaware",
+    ],
   },
   {
     slug: "br-santa-catarina",
-    aliases: ["Republica de Lebron", "Santa Catarina"],
+    aliases: [
+      "República Iberoamericana",
+      "Republica de Lebron",
+      "Santa Catarina",
+    ],
   },
   {
     slug: "mx-chiapas",
@@ -55,6 +64,30 @@ export const ENLISTED_REGION_SEEDS: {
       "Republic of Baffin Island",
       "Baffin Island",
       "Greenland",
+    ],
+  },
+  {
+    slug: "br-pernambuco",
+    aliases: ["União Federal Nordestina", "Pernambuco"],
+  },
+  {
+    slug: "br-minas-gerais",
+    aliases: ["República Federativa de Minas Gerais", "Minas Gerais"],
+  },
+  {
+    slug: "mx-nuevo-leon",
+    aliases: ["The Republic Of Northern Mexico", "Northern Mexico"],
+  },
+  {
+    slug: "id-papua",
+    aliases: ["Republik Indonesia Timur", "Indonesia Timur"],
+  },
+  {
+    slug: "es-malaga-cadiz",
+    aliases: [
+      "República Federal de Iberia",
+      "REPÚBLICA DE MÁLAGA-CÁDIZ",
+      "Málaga-Cádiz",
     ],
   },
 ];

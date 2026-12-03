@@ -20,20 +20,24 @@ export const CUP_NATIONS = [
   { name: "Texas", color: "#1e3a8a" }, // navy
   { name: "California", color: "#8b5cf6" }, // violet
   // Enlisted (exact in-game state names)
-  { name: "Great Republic of Delaware", color: "#1e3a8a" }, // navy
+  { name: "Great People's Republic of Delaware", color: "#1e3a8a" }, // navy
+  { name: "Great Republic of Delaware", color: "#1e3a8a" }, // navy (legacy)
   { name: "The Republic of Northern Islands", color: "#06b6d4" }, // cyan (Greenland+Baffin union)
   { name: "Greenland", color: "#06b6d4" }, // cyan (legacy alias → Northern Islands)
   { name: "The Republic Of Northern Mexico", color: "#eab308" }, // gold
-  { name: "Republica de Lebron", color: "#8b5cf6" }, // violet (devonfan; was Santa Catarina)
+  { name: "República Iberoamericana", color: "#8b5cf6" }, // violet (was Lebron / Santa Catarina)
+  { name: "Republica de Lebron", color: "#8b5cf6" }, // violet (legacy)
   { name: "Santa Catarina", color: "#8b5cf6" }, // violet (legacy alias)
   { name: "República Zapatista de Chiapas", color: "#ef4444" }, // red (keep)
   { name: "Republik Indonesia Timur", color: "#f97316" }, // orange (was crimson; too close to Chiapas)
   { name: "Republic of Baffin Island", color: "#06b6d4" }, // absorbed into Northern Islands
   { name: "Baffin Island", color: "#06b6d4" }, // legacy alias → Northern Islands
   { name: "Federation of Masraya", color: "#f59e0b" }, // amber
-  { name: "Pernambuco", color: "#84cc16" }, // lime (was gold; clash with Northern Mexico)
-  { name: "República Federativa de Minas Gerais", color: "#6366f1" }, // indigo (was lime; clash with Pernambuco)
-  { name: "REPÚBLICA DE MÁLAGA-CÁDIZ", color: "#f43f5e" }, // rose (was gold; clash with Northern Mexico)
+  { name: "União Federal Nordestina", color: "#84cc16" }, // lime (was Pernambuco)
+  { name: "Pernambuco", color: "#84cc16" }, // lime (legacy)
+  { name: "República Federativa de Minas Gerais", color: "#6366f1" }, // indigo
+  { name: "República Federal de Iberia", color: "#f43f5e" }, // rose (was Málaga-Cádiz)
+  { name: "REPÚBLICA DE MÁLAGA-CÁDIZ", color: "#f43f5e" }, // rose (legacy)
   { name: "Republic of Delaware", color: "#1e3a8a" }, // navy (older name)
 ] as const;
 
@@ -51,23 +55,31 @@ const COLOR_ALIASES: Record<string, string> = {
   "the republic of northern islands": "The Republic of Northern Islands",
   "republic of baffin island": "The Republic of Northern Islands",
   "baffin island": "The Republic of Northern Islands",
-  "republic of delaware": "Great Republic of Delaware",
-  "great republic of delaware": "Great Republic of Delaware",
+  "republic of delaware": "Great People's Republic of Delaware",
+  "great republic of delaware": "Great People's Republic of Delaware",
+  "great people's republic of delaware": "Great People's Republic of Delaware",
+  "great peoples republic of delaware": "Great People's Republic of Delaware",
   malaya: "Federation of Masraya",
   "federation of masraya": "Federation of Masraya",
   "republica zapatista de chiapas": "República Zapatista de Chiapas",
   "republik indonesia timur": "Republik Indonesia Timur",
   indonesia: "Republik Indonesia Timur",
-  pernambuco: "Pernambuco",
+  pernambuco: "União Federal Nordestina",
+  "união federal nordestina": "União Federal Nordestina",
+  "uniao federal nordestina": "União Federal Nordestina",
   "república federativa de minas gerais": "República Federativa de Minas Gerais",
   "republica federativa de minas gerais": "República Federativa de Minas Gerais",
   "minas gerais": "República Federativa de Minas Gerais",
-  "santa catarina": "Republica de Lebron",
-  "republica de lebron": "Republica de Lebron",
-  "república de málaga-cádiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
-  "republica de malaga-cadiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
-  "malaga-cadiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
-  "málaga-cádiz": "REPÚBLICA DE MÁLAGA-CÁDIZ",
+  "santa catarina": "República Iberoamericana",
+  "republica de lebron": "República Iberoamericana",
+  "república iberoamericana": "República Iberoamericana",
+  "republica iberoamericana": "República Iberoamericana",
+  "república de málaga-cádiz": "República Federal de Iberia",
+  "republica de malaga-cadiz": "República Federal de Iberia",
+  "malaga-cadiz": "República Federal de Iberia",
+  "málaga-cádiz": "República Federal de Iberia",
+  "república federal de iberia": "República Federal de Iberia",
+  "republica federal de iberia": "República Federal de Iberia",
 };
 
 export function isCupCountry(value: string): value is CupCountry {

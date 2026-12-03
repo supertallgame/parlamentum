@@ -38,15 +38,25 @@ export async function POST() {
   // Confirmed live renames (applied even if a seed slug is missing).
   // Cup-pinned names stay as branded labels even when a region seed differs.
   const confirmed: { from: string; to: string }[] = [
-    { from: "Santa Catarina", to: "Republica de Lebron" },
+    { from: "Santa Catarina", to: "República Iberoamericana" },
+    { from: "Republica de Lebron", to: "República Iberoamericana" },
     {
       from: "Federação Brasileira de Santa Catarina",
-      to: "Republica de Lebron",
+      to: "República Iberoamericana",
     },
     { from: "Greenland", to: UNITED_NORTHERN },
+    {
+      from: "Great Republic of Delaware",
+      to: "Great People's Republic of Delaware",
+    },
+    { from: "Pernambuco", to: "União Federal Nordestina" },
+    {
+      from: "REPÚBLICA DE MÁLAGA-CÁDIZ",
+      to: "República Federal de Iberia",
+    },
   ];
   const pinnedCupNames = new Set(
-    ["Republica de Lebron", UNITED_NORTHERN].map((n) => n.toLowerCase()),
+    ["República Iberoamericana", UNITED_NORTHERN].map((n) => n.toLowerCase()),
   );
   for (const row of confirmed) {
     const hasFrom = enlistedLower.has(row.from.toLowerCase());
