@@ -305,7 +305,8 @@ async function referralRowCount() {
 export async function refreshReferralBoard() {
   const panel = await resolvePanelChannelId();
   if (!panel.ok) return { ok: false as const, error: panel.error };
-  await setMeta("board_channel_id", panel.id);
+  const panelId = panel.id;
+  await setMeta("board_channel_id", panelId);
 
   const body = {
     ...(await buildBoardContent()),
@@ -318,14 +319,14 @@ export async function refreshReferralBoard() {
     process.env.DISCORD_REFERRAL_BOARD_MESSAGE_ID?.trim() ||
     null;
   const localRows = await referralRowCount();
-  const found = await findExistingBoardMessageIds(panel.id);
+  const found = await findExistingBoardMessageIds(panelId);
 
   async function cleanupDuplicates(keepId: string) {
     const ids = new Set<string>(found.duplicateIds);
     if (found.keepId && found.keepId !== keepId) ids.add(found.keepId);
     for (const dup of ids) {
       if (dup === keepId) continue;
-      await deleteChannelMessage(panel.id, dup);
+      await deleteChannelMessage(panelId, dup);
     }
   }
 
