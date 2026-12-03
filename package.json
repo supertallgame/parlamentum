@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack -p 3847",
     "build": "next build && node scripts/migrate.mjs",
-    "start": "next start -p 3847",
+    "start": "next start -p ${PORT:-3847}",
     "lint": "eslint",
     "migrate": "node scripts/migrate.mjs",
     "bot:pc": "node scripts/discord-bot-pc.mjs"
